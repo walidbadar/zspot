@@ -83,7 +83,8 @@ nothing is verified.
 - The session with the access point is not TLS. It is encrypted with keys
   from a Diffie-Hellman exchange, and the access point signs its half of
   the exchange with a key of Spotify. The library gives the session up when
-  that signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``).
+  that signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``), and
+  again when a packet of the session arrives with a wrong MAC.
 - The validity period of a certificate is not checked, as the device has no
   clock that is set.
 

@@ -88,8 +88,17 @@ cspot::Packet ShannonConnection::recvPacket() {
   std::vector<uint8_t> mac2(MAC_SIZE);
   this->recvCipher->finish(mac2);
 
-  if (mac != mac2) {
-    CSPOT_LOG(error, "Shannon read: Mac doesn't match");
+  // A packet whose MAC does not match was not sent by the other end of the
+  // session, or was altered on the way: nothing of it is trusted, and the
+  // session is given up (the caller reconnects). Compared in constant time.
+  uint8_t difference = 0;
+
+  for (size_t i = 0; i < MAC_SIZE; i++) {
+    difference |= mac[i] ^ mac2[i];
+  }
+  if (difference != 0) {
+    CSPOT_LOG(error, "Shannon read: MAC mismatch, dropping the session");
+    throw std::runtime_error("Shannon MAC mismatch");
   }
 
   // Update the nonce

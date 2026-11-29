@@ -22,6 +22,13 @@ ZSPOT_LOG_MODULE_DECLARE();
 
 using namespace cspot;
 
+// The only packet read this way is the access point's answer to the client
+// hello, a few hundred bytes. Its length comes from the network before
+// anything about the peer has been verified, so it is held to what the
+// handshake can need. The length counts its own four bytes.
+static constexpr uint32_t MIN_PACKET_SIZE = sizeof(uint32_t);
+static constexpr uint32_t MAX_PACKET_SIZE = 4096;
+
 PlainConnection::PlainConnection() {
   this->apSock = -1;
 }
@@ -88,6 +95,14 @@ std::vector<uint8_t> PlainConnection::recvPacket() {
   std::vector<uint8_t> packetBuffer(4);
   readBlock(packetBuffer.data(), 4);
   uint32_t packetSize = ntohl(extract<uint32_t>(packetBuffer, 0));
+
+  // Below the minimum the read of the rest would wrap around; above the
+  // maximum it would take whatever memory the peer asks for
+  if (packetSize < MIN_PACKET_SIZE || packetSize > MAX_PACKET_SIZE) {
+    CSPOT_LOG(error, "Packet of %u bytes from the access point refused",
+              static_cast<unsigned>(packetSize));
+    throw std::runtime_error("Invalid packet size from the access point");
+  }
 
   packetBuffer.resize(packetSize, 0);
 
