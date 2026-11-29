@@ -20,6 +20,11 @@ using namespace cspot;
 TimeProvider::TimeProvider() {}
 
 void TimeProvider::syncWithPingPacket(const std::vector<uint8_t>& pongPacket) {
+  if (pongPacket.size() < sizeof(uint32_t)) {
+    CSPOT_LOG(error, "Ping of %u bytes carries no time",
+              static_cast<unsigned>(pongPacket.size()));
+    return;
+  }
   CSPOT_LOG(debug, "Time synced with spotify servers");
   // Spotify's timestamp is in seconds since unix time - convert to millis.
   uint64_t remoteTimestamp =

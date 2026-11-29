@@ -90,15 +90,23 @@ std::string bytesToHexString(const std::vector<uint8_t>& bytes);
 
 /**
  * @brief Extracts given type from binary data
- * 
+ *
+ * The data comes from the network, so the position is checked against the
+ * end: a read past it throws instead of returning what lies behind the
+ * vector.
+ *
  * @tparam T type to extract
  * @param v vector containing binary data to extract from
  * @param pos position offset
  * @return T extracted type
+ * @throws std::runtime_error when the value does not fit before the end
  */
 template <typename T>
-T extract(const std::vector<unsigned char>& v, int pos) {
+T extract(const std::vector<unsigned char>& v, size_t pos) {
   T value;
+  if (pos > v.size() || sizeof(T) > v.size() - pos) {
+    throw std::runtime_error("Read past the end of a packet");
+  }
   memcpy(&value, &v[pos], sizeof(T));
   return value;
 }

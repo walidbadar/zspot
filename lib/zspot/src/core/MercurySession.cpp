@@ -27,6 +27,22 @@ ZSPOT_LOG_MODULE_DECLARE();
 
 using namespace cspot;
 
+// A Mercury response: the length of the sequence id (2 bytes), the sequence
+// id (8), the flags (1), the number of parts (2) and the size of the header
+// (2), then the header and the parts, each behind its 2-byte size. The parser
+// knows sequence ids of 8 bytes, which is what the access point sends.
+static constexpr size_t RESPONSE_HEAD_SIZE = 15;
+static constexpr size_t RESPONSE_SEQUENCE_SIZE = 8;
+static constexpr size_t RESPONSE_PART_SIZE_BYTES = 2;
+
+// A country code is two letters
+static constexpr size_t COUNTRY_CODE_SIZE = 2;
+
+// An audio key answer: the sequence id of the request (4 bytes) and, when it
+// succeeded, the AES-128 key
+static constexpr size_t AUDIO_KEY_SEQUENCE_SIZE = 4;
+static constexpr size_t AUDIO_KEY_SIZE = 16;
+
 MercurySession::MercurySession(std::shared_ptr<TimeProvider> timeProvider)
     : zspot::Task("zspot_mercury", CONFIG_ZSPOT_MERCURY_STACK_SIZE, 3) {
   this->timeProvider = timeProvider;
@@ -237,9 +253,13 @@ void MercurySession::handlePacket() {
 
   switch (static_cast<RequestType>(packet.command)) {
     case RequestType::COUNTRY_CODE_RESPONSE: {
-      this->countryCode = std::string();
-      this->countryCode.resize(2);
-      memcpy(this->countryCode.data(), packet.data.data(), 2);
+      if (packet.data.size() < COUNTRY_CODE_SIZE) {
+        CSPOT_LOG(error, "Country code of %u bytes dropped",
+                  static_cast<unsigned>(packet.data.size()));
+        break;
+      }
+      this->countryCode =
+          std::string(packet.data.begin(), packet.data.begin() + COUNTRY_CODE_SIZE);
       CSPOT_LOG(debug, "Received country code %s", this->countryCode.c_str());
       break;
     }
@@ -248,6 +268,11 @@ void MercurySession::handlePacket() {
       // this->lastRequestTimestamp = -1;
 
       // First four bytes mark the sequence id
+      if (packet.data.size() < AUDIO_KEY_SEQUENCE_SIZE) {
+        CSPOT_LOG(error, "Audio key answer of %u bytes dropped",
+                  static_cast<unsigned>(packet.data.size()));
+        break;
+      }
       auto seqId = ntohl(extract<uint32_t>(packet.data, 0));
 
       AudioKeyCallback callback = nullptr;
@@ -262,6 +287,15 @@ void MercurySession::handlePacket() {
       if (callback != nullptr) {
         auto success = static_cast<RequestType>(packet.command) ==
                        RequestType::AUDIO_KEY_SUCCESS_RESPONSE;
+
+        // A key of another size than AES-128 is of no use: the request fails
+        if (success && packet.data.size() !=
+                           AUDIO_KEY_SEQUENCE_SIZE + AUDIO_KEY_SIZE) {
+          CSPOT_LOG(error, "Audio key of %u bytes refused",
+                    static_cast<unsigned>(packet.data.size() -
+                                          AUDIO_KEY_SEQUENCE_SIZE));
+          success = false;
+        }
         callback(success, packet.data);
       }
 
@@ -292,6 +326,10 @@ void MercurySession::handlePacket() {
     case RequestType::SUBRES: {
       auto response = decodeResponse(packet.data);
 
+      // A response that could not be decoded names no subscription
+      if (response.fail) {
+        break;
+      }
       auto uri = std::string(response.mercuryHeader.uri);
       ResponseCallback subscription = nullptr;
       {
@@ -382,27 +420,60 @@ void MercurySession::failUnsent() {
   }
 }
 
+// The sizes in a response are checked against its length before anything is
+// read by them. A response whose sizes do not add up is returned as failed:
+// with its sequence id when that could be read, so that the request it
+// answers fails instead of waiting for an answer that will not come.
 MercurySession::Response MercurySession::decodeResponse(
     const std::vector<uint8_t>& data) {
   Response response = {};
   response.parts = {};
+  response.fail = true;
 
-  [[maybe_unused]] auto sequenceLength = ntohs(extract<uint16_t>(data, 0));
+  if (data.size() < RESPONSE_HEAD_SIZE) {
+    CSPOT_LOG(error, "Mercury response of %u bytes dropped",
+              static_cast<unsigned>(data.size()));
+    return response;
+  }
+
+  auto sequenceLength = ntohs(extract<uint16_t>(data, 0));
+  if (sequenceLength != RESPONSE_SEQUENCE_SIZE) {
+    CSPOT_LOG(error, "Mercury response with a sequence id of %u bytes dropped",
+              static_cast<unsigned>(sequenceLength));
+    return response;
+  }
   response.sequenceId = hton64(extract<uint64_t>(data, 2));
 
   [[maybe_unused]] auto partsNumber = ntohs(extract<uint16_t>(data, 11));
 
-  auto headerSize = ntohs(extract<uint16_t>(data, 13));
-  auto headerBytes =
-      std::vector<uint8_t>(data.begin() + 15, data.begin() + 15 + headerSize);
+  size_t pos = RESPONSE_HEAD_SIZE;
+  size_t headerSize = ntohs(extract<uint16_t>(data, 13));
+  if (headerSize > data.size() - pos) {
+    CSPOT_LOG(error, "Mercury response with a header of %u bytes in %u failed",
+              static_cast<unsigned>(headerSize),
+              static_cast<unsigned>(data.size()));
+    return response;
+  }
+  auto headerBytes = std::vector<uint8_t>(data.begin() + pos,
+                                          data.begin() + pos + headerSize);
+  pos += headerSize;
 
-  auto pos = 15 + headerSize;
-  while (static_cast<size_t>(pos) < data.size()) {
-    auto partSize = ntohs(extract<uint16_t>(data, pos));
-
-    response.parts.push_back(std::vector<uint8_t>(
-        data.begin() + pos + 2, data.begin() + pos + 2 + partSize));
-    pos += 2 + partSize;
+  while (pos < data.size()) {
+    if (data.size() - pos < RESPONSE_PART_SIZE_BYTES) {
+      CSPOT_LOG(error, "Mercury response ends inside the size of a part");
+      return response;
+    }
+    size_t partSize = ntohs(extract<uint16_t>(data, pos));
+    pos += RESPONSE_PART_SIZE_BYTES;
+    if (partSize > data.size() - pos) {
+      CSPOT_LOG(error, "Mercury response with a part of %u bytes in %u failed",
+                static_cast<unsigned>(partSize),
+                static_cast<unsigned>(data.size() - pos));
+      return response;
+    }
+    response.parts.push_back(
+        std::vector<uint8_t>(data.begin() + pos, data.begin() + pos + partSize));
+    pos += partSize;
   }
 
   pbDecode(response.mercuryHeader, Header_fields, headerBytes);

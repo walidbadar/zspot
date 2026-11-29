@@ -86,7 +86,10 @@ nothing is verified.
   from a Diffie-Hellman exchange, and the access point signs its half of
   the exchange with a key of Spotify. The library gives the session up when
   that signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``), and
-  again when a packet of the session arrives with a wrong MAC.
+  again when a packet of the session arrives with a wrong MAC. The sizes
+  inside a packet are checked against its length before anything is read
+  by them: a response whose sizes do not add up fails the request it
+  answers, and a packet too short for what it announces is dropped.
 - The validity period of a certificate is checked against the clock of the
   device (``CONFIG_MBEDTLS_HAVE_TIME_DATE``). The device has no clock that
   keeps running: ``app/src/clock.c`` sets it from an NTP server
