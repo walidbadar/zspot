@@ -96,7 +96,11 @@ nothing is verified.
   (``CONFIG_ZSPOT_CLOCK_SERVER``) once the network is up and checks it once a
   day. Until the server has answered, the clock runs from the time of the
   build, so that a certificate that was valid then passes; one that has
-  expired since passes as well until the server is reached.
+  expired since passes as well until the server is reached. NTP is not
+  authenticated, so an answer is refused when it lies before the time of
+  the build, which no correct clock shows, or when it would move a clock
+  that the server has set by more than an hour, unless the server insists
+  on that time for three checks in a row.
 
 TLS sessions
 ************

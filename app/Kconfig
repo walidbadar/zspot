@@ -113,7 +113,10 @@ config ZSPOT_CLOCK_SERVER
 	  running. The clock is set from this server once the network is up
 	  and checked against it once a day. Until the server has answered it
 	  runs from the time of the build, under which a certificate that was
-	  valid then passes, also one that has expired since.
+	  valid then passes, also one that has expired since. An answer before
+	  the time of the build is refused, and so is one that would move a
+	  clock the server has set by more than an hour, until the server has
+	  given it three times in a row.
 
 config ZSPOT_WEB_CREDENTIALS_BUILT_IN
 	bool "Build the Web API credentials into the firmware"

@@ -9,6 +9,7 @@
 
 #include "clock.h"
 
+#include <errno.h>
 #include <time.h>
 
 #include <zephyr/kernel.h>
@@ -24,6 +25,16 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 /* Between two checks of the clock, and between two attempts while the server has not answered */
 #define CHECK_INTERVAL   K_HOURS(24)
 #define RETRY_INTERVAL   K_MINUTES(5)
+/*
+ * NTP is not authenticated, so an answer is held to what a correct one can
+ * say. Before the time of the build no correct clock stands, so an answer
+ * there is refused. Once the clock has been set from the server, a day's
+ * drift is seconds: an answer that would move it by more than MAX_STEP is
+ * refused, until the server has given it STEP_INSISTED times in a row (on the
+ * retry interval), when it is taken for a change on the server's side.
+ */
+#define MAX_STEP         3600
+#define STEP_INSISTED    3
 
 /* The time of the build, from CMakeLists.txt */
 #ifndef ZSPOT_BUILD_EPOCH
@@ -32,6 +43,9 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 
 static void clock_check(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(check_work, clock_check);
+/* Whether the clock has been set from the server, and how often a step was refused since */
+static bool set_from_server;
+static unsigned int steps_refused;
 
 static void clock_log(const char *how, time_t seconds)
 {
@@ -55,17 +69,45 @@ static int clock_set(time_t seconds, long nanoseconds)
 	return ret;
 }
 
-/* Asks the server once and sets the clock from its answer. */
+/* Asks the server once and sets the clock from its answer, when that is one a clock can show. */
 static int clock_query(void)
 {
-	struct sntp_time time;
+	struct sntp_time answer;
+	time_t seconds;
 	int ret;
 
-	ret = sntp_simple(CONFIG_ZSPOT_CLOCK_SERVER, QUERY_TIMEOUT_MS, &time);
+	ret = sntp_simple(CONFIG_ZSPOT_CLOCK_SERVER, QUERY_TIMEOUT_MS, &answer);
 	if (ret != 0) {
 		return ret;
 	}
-	return clock_set((time_t)time.seconds, ((uint64_t)time.fraction * NSEC_PER_SEC) >> 32);
+
+	seconds = (time_t)answer.seconds;
+	if (seconds < ZSPOT_BUILD_EPOCH) {
+		LOG_WRN("Refused a time before the build from %s", CONFIG_ZSPOT_CLOCK_SERVER);
+		return -EINVAL;
+	}
+
+	if (set_from_server) {
+		const time_t now = time(NULL);
+		const time_t step = seconds > now ? seconds - now : now - seconds;
+
+		if (step > MAX_STEP && ++steps_refused < STEP_INSISTED) {
+			LOG_WRN("Refused a step of %lld s from %s (%u of %u)", (long long)step,
+				CONFIG_ZSPOT_CLOCK_SERVER, steps_refused, STEP_INSISTED);
+			return -ERANGE;
+		}
+		if (step > MAX_STEP) {
+			LOG_WRN("Taking a step of %lld s that %s insists on", (long long)step,
+				CONFIG_ZSPOT_CLOCK_SERVER);
+		}
+	}
+
+	ret = clock_set(seconds, ((uint64_t)answer.fraction * NSEC_PER_SEC) >> 32);
+	if (ret == 0) {
+		set_from_server = true;
+		steps_refused = 0;
+	}
+	return ret;
 }
 
 /* On the system workqueue: a query a day, or every few minutes until one is answered */
