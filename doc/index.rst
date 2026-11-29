@@ -10,7 +10,7 @@ zspot
    :width: 720
    :align: center
 
-A Spotify Connect player for devices running `Zephyr RTOS
+A Spotify Connect player based on the `Zephyr RTOS
 <https://zephyrproject.org>`_, with the Spotify protocol packaged as a Zephyr
 module.
 

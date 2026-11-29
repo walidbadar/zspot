@@ -4,7 +4,7 @@
   <img src="doc/images/zspot-banner.svg" alt="zspot: Spotify Connect player for Zephyr RTOS" width="720">
 </p>
 
-A Spotify Connect player for devices running
+A Spotify Connect player based on the
 [Zephyr RTOS](https://zephyrproject.org), with the Spotify protocol packaged
 as a Zephyr module.
 
