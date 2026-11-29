@@ -10,6 +10,7 @@
 #include <zephyr/kernel.h>
 
 #include <stdlib.h>  // for strtol
+#include <cctype>    // for isxdigit
 #include <iomanip>      // for operator<<, setfill, setw
 #include <iostream>     // for basic_ostream, hex
 #include <sstream>      // for stringstream
@@ -154,24 +155,23 @@ unsigned char h2int(char c) {
   return (0);
 }
 
+// Form encoding: "+" is a space and "%XX" the byte XX. A "%" that is not
+// followed by two hexadecimal digits is kept as it is, instead of being read
+// past the end of the text.
 std::string urlDecode(std::string str) {
   std::string encodedString = "";
   char c;
-  char code0;
-  char code1;
   for (size_t i = 0; i < str.length(); i++) {
     c = str[i];
     if (c == '+') {
       encodedString += ' ';
-    } else if (c == '%') {
-      i++;
-      code0 = str[i];
-      i++;
-      code1 = str[i];
-      c = (h2int(code0) << 4) | h2int(code1);
+    } else if (c == '%' && i + 2 < str.length() &&
+               isxdigit(static_cast<unsigned char>(str[i + 1])) &&
+               isxdigit(static_cast<unsigned char>(str[i + 2]))) {
+      c = (h2int(str[i + 1]) << 4) | h2int(str[i + 2]);
+      i += 2;
       encodedString += c;
     } else {
-
       encodedString += c;
     }
   }

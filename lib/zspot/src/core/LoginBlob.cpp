@@ -74,14 +74,25 @@ std::vector<uint8_t> LoginBlob::decodeBlob(
   return encrypted;
 }
 
+// A number of one byte, or of two when the top bit of the first is set. The
+// blob comes from whoever is on the network, so the bytes are checked to be
+// there before they are read.
 uint32_t LoginBlob::readBlobInt(const std::vector<uint8_t>& data) {
-  auto lo = data[blobSkipPosition];
+  const size_t pos = static_cast<size_t>(blobSkipPosition);
+
+  if (pos >= data.size()) {
+    throw std::runtime_error("Zeroconf blob truncated");
+  }
+  auto lo = data[pos];
   if ((int)(lo & 0x80) == 0) {
     this->blobSkipPosition += 1;
     return lo;
   }
 
-  auto hi = data[blobSkipPosition + 1];
+  if (pos + 1 >= data.size()) {
+    throw std::runtime_error("Zeroconf blob truncated");
+  }
+  auto hi = data[pos + 1];
   this->blobSkipPosition += 2;
 
   return (uint32_t)((lo & 0x7f) | (hi << 7));
