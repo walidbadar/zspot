@@ -41,6 +41,7 @@
 #include "clock.h"
 #include "credentials.h"
 #include "track.h"
+#include "watchdog.h"
 #include "webapi.h"
 #if defined(CONFIG_ZSPOT_UI)
 #include "library.h"
@@ -531,6 +532,8 @@ int main(void)
 		.initial_volume = 0xFFFF, /* unity gain at the sink */
 	};
 	int ret;
+
+	(void)watchdog_init();
 
 	(void)webapi_init();
 #if defined(CONFIG_ZSPOT_UI)

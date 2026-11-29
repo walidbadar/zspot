@@ -200,6 +200,32 @@ config ZSPOT_SCREEN_TIMEOUT_SECONDS
 
 endif # ZSPOT_UI
 
+config ZSPOT_WATCHDOG
+	bool "Restart the player when a thread it depends on has stopped"
+	select WATCHDOG
+	select TASK_WDT
+	help
+	  The system workqueue and, with ZSPOT_UI, the thread of the screen
+	  feed a task watchdog, with the hardware watchdog of the board
+	  (devicetree alias watchdog0) behind it.
+
+if ZSPOT_WATCHDOG
+
+config ZSPOT_WATCHDOG_TIMEOUT_SECONDS
+	int "Seconds a thread may stop for before the player restarts"
+	default 60
+	range 10 600
+	help
+	  A thread of ZSPOT_WATCHDOG that has not fed for this long restarts
+	  the player. A Web API request of the screen takes up to the HTTP
+	  timeout, so this is well above it.
+
+# The hardware watchdog is fed every second and resets a stopped kernel in two
+configdefault TASK_WDT_MIN_TIMEOUT
+	default 1000
+
+endif # ZSPOT_WATCHDOG
+
 endmenu # zspot player
 
 source "Kconfig.zephyr"

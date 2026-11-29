@@ -52,6 +52,27 @@ Threads
    * - LVGL work queue
      - Draws the UI and runs the touch handlers of the player
 
+Watchdog
+********
+
+Two of the threads above must keep going for the player to be usable: the
+system workqueue, where the network comes up and the clock is checked, and,
+on a device with a screen, the LVGL work queue, whose touch handlers call
+into the library and hold its locks. Each feeds a channel of Zephyr's task
+watchdog (``CONFIG_ZSPOT_WATCHDOG``, ``app/src/watchdog.c``), the first from a work
+item and the second from its tick; without the screen only the first is
+watched. A thread that has not fed its channel for
+``CONFIG_ZSPOT_WATCHDOG_TIMEOUT_SECONDS`` (60 s) restarts the device, with a
+line in the log that names it. The protocol threads are not watched: the
+Mercury thread times its own pings and reconnects, and the others wait on it
+or on the network with timeouts of their own.
+
+Where the board has a hardware watchdog (devicetree alias ``watchdog0``), it
+stands behind the task watchdog, which feeds it from a kernel timer every
+second (``CONFIG_TASK_WDT_MIN_TIMEOUT``). A kernel that has stopped, which
+includes a fatal error, since ``CONFIG_RESET_ON_FATAL_ERROR`` is off so that
+a debug build shows the fault, is reset by it within about 2 s.
+
 Connection handling
 *******************
 

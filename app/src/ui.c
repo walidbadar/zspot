@@ -31,6 +31,7 @@
 #include <lvgl_zephyr.h>
 
 #include "cover.h"
+#include "watchdog.h"
 
 LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 
@@ -173,6 +174,7 @@ static void compute_layout(void)
 
 #define TICK_MS          50
 #define POSITION_TICKS   5 /* progress refresh: every 250 ms */
+#define WATCHDOG_TICKS   20 /* watchdog feed: every second */
 
 /* How long the network indicator has to be held to open the Wi-Fi settings */
 #define WIFI_HOLD_MS     1000
@@ -353,6 +355,7 @@ static struct k_msgq ui_msgq;
 
 static const struct ui_ops *ops;
 static bool ready;
+static int watchdog_channel = -1;
 
 /* Screen timeout: covers the screen while it is off and takes the waking touch */
 static lv_obj_t *wake_overlay;
@@ -934,6 +937,10 @@ static void on_tick(lv_timer_t *timer)
 		apply(&msg);
 	}
 
+	if (ticks % WATCHDOG_TICKS == 0) {
+		watchdog_feed(watchdog_channel);
+	}
+
 	if (CONFIG_ZSPOT_SCREEN_TIMEOUT_SECONDS > 0 && !screen_off &&
 	    lv_display_get_inactive_time(NULL) >=
 		    CONFIG_ZSPOT_SCREEN_TIMEOUT_SECONDS * MSEC_PER_SEC) {
@@ -1488,6 +1495,7 @@ static void create_screen(void)
 	create_entry_screen();
 	create_wake_overlay();
 
+	watchdog_channel = watchdog_watch("UI thread");
 	lv_timer_create(on_tick, TICK_MS, NULL);
 }
 

@@ -22,6 +22,7 @@ target_sources(app PRIVATE
 
 target_sources_ifdef(CONFIG_WIFI_CREDENTIALS_CONNECT_STORED app PRIVATE src/wifi.c)
 target_sources_ifdef(CONFIG_SNTP                            app PRIVATE src/clock.c)
+target_sources_ifdef(CONFIG_ZSPOT_WATCHDOG                  app PRIVATE src/watchdog.c)
 target_sources_ifdef(CONFIG_ZSPOT_CREDENTIALS_STORED        app PRIVATE src/credentials.c)
 target_sources_ifdef(CONFIG_SETTINGS                        app PRIVATE src/track.c)
 target_sources_ifdef(CONFIG_ZSPOT_PCM_TAP                   app PRIVATE src/pcm_tap.c)

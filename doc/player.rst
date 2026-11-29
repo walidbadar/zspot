@@ -200,7 +200,8 @@ Without the screen
 what draws on the screen or feeds it goes with that option: the Now Playing
 screen, the covers, Your Library, the search, the lyrics, the battery
 indicator and the Wi-Fi settings. The rest is the same player: Spotify
-Connect, the stored credentials, the last song and the Web API.
+Connect, the stored credentials, the last song, the Web API and the
+watchdog, which then watches the system workqueue alone.
 
 The last song is kept as with the screen. ``track_pause(false)`` starts it
 (``app/src/track.h``), which is what the Play button calls; a device with
@@ -226,6 +227,9 @@ Application options
    * - ``ZSPOT_AUDIO_QUALITY_96``, ``ZSPOT_AUDIO_QUALITY_160``,
        ``ZSPOT_AUDIO_QUALITY_320``
      - Bit rate of the stream that is asked for (160 kbit/s by default)
+   * - ``ZSPOT_WATCHDOG_TIMEOUT_SECONDS``
+     - How long the system workqueue or the UI thread may stop for before
+       the player restarts (60 s)
    * - ``ZSPOT_SCREEN_TIMEOUT_SECONDS``
      - Idle time before the screen turns off (0: never)
    * - ``ZSPOT_BATTERY_POLL_SECONDS``
