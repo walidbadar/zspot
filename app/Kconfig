@@ -5,26 +5,6 @@ mainmenu "zspot player"
 
 menu "zspot player"
 
-config ZSPOT_PCM_TAP
-	bool "PCM tap: copy of the audio over TCP"
-	select RING_BUFFER_LARGE
-	help
-	  Starts a TCP server that sends a copy of the PCM handed to the sink
-	  (16-bit little-endian stereo at 44.1 kHz, before the sink applies the
-	  volume) to a client, to hear on another machine what the output is
-	  fed with:
-
-	    nc <device> <port> | aplay -f S16_LE -r 44100 -c 2 \
-	        -B 1000000 -R 1000000
-
-	  A diagnostic aid: when the copy sounds right but the DAC does not,
-	  the fault is in the I2S configuration, the wiring or the DAC.
-
-config ZSPOT_PCM_TAP_PORT
-	int "TCP port of the PCM tap"
-	default 5000
-	depends on ZSPOT_PCM_TAP
-
 choice ZSPOT_AUDIO_QUALITY
 	prompt "Stream quality"
 	default ZSPOT_AUDIO_QUALITY_160
@@ -50,19 +30,20 @@ config ZSPOT_AUDIO_FORMAT
 	default 2 if ZSPOT_AUDIO_QUALITY_320
 	default 1
 
-config ZSPOT_USERNAME
-	string "Spotify username (development only)"
-	default ""
+config ZSPOT_CLOCK_SERVER
+	string "NTP server that sets the clock"
+	default "pool.ntp.org"
+	depends on SNTP
 	help
-	  Together with ZSPOT_PASSWORD, logs in with a username and
-	  password instead of the zeroconf hand-over. Spotify no longer accepts
-	  password logins from third-party clients for most accounts, but the
-	  attempt still exercises access point resolution, the handshake and
-	  the authentication exchange, which is useful on native_sim.
-
-config ZSPOT_PASSWORD
-	string "Spotify password (development only)"
-	default ""
+	  The certificates of the servers are checked for their validity
+	  period against the clock of the device, which has none that keeps
+	  running. The clock is set from this server once the network is up
+	  and checked against it once a day. Until the server has answered it
+	  runs from the time of the build, under which a certificate that was
+	  valid then passes, also one that has expired since. An answer before
+	  the time of the build is refused, and so is one that would move a
+	  clock the server has set by more than an hour, until the server has
+	  given it three times in a row.
 
 config ZSPOT_CREDENTIALS_JSON
 	string "Stored credentials (JSON)"
@@ -103,20 +84,106 @@ config ZSPOT_CREDENTIALS_STORED
 configdefault SECURE_STORAGE_ITS_MAX_DATA_SIZE
 	default 1024 if ZSPOT_CREDENTIALS_STORED
 
-config ZSPOT_CLOCK_SERVER
-	string "NTP server that sets the clock"
-	default "pool.ntp.org"
-	depends on SNTP
+config ZSPOT_PASSWORD
+	string "Spotify password (development only)"
+	default ""
 	help
-	  The certificates of the servers are checked for their validity
-	  period against the clock of the device, which has none that keeps
-	  running. The clock is set from this server once the network is up
-	  and checked against it once a day. Until the server has answered it
-	  runs from the time of the build, under which a certificate that was
-	  valid then passes, also one that has expired since. An answer before
-	  the time of the build is refused, and so is one that would move a
-	  clock the server has set by more than an hour, until the server has
-	  given it three times in a row.
+	  The password to ZSPOT_USERNAME.
+
+config ZSPOT_PCM_TAP
+	bool "PCM tap: copy of the audio over TCP"
+	select RING_BUFFER_LARGE
+	help
+	  Starts a TCP server that sends a copy of the PCM handed to the sink
+	  (16-bit little-endian stereo at 44.1 kHz, before the sink applies the
+	  volume) to a client, to hear on another machine what the output is
+	  fed with:
+
+	    nc <device> <port> | aplay -f S16_LE -r 44100 -c 2 \
+	        -B 1000000 -R 1000000
+
+	  A diagnostic aid: when the copy sounds right but the DAC does not,
+	  the fault is in the I2S configuration, the wiring or the DAC.
+
+config ZSPOT_PCM_TAP_PORT
+	int "TCP port of the PCM tap"
+	default 5000
+	depends on ZSPOT_PCM_TAP
+
+config ZSPOT_UI
+	bool "Now Playing screen (LVGL)"
+	depends on LVGL && LV_Z_RUN_LVGL_ON_WORKQUEUE && LV_USE_TJPGD
+	help
+	  Shows the cover art, title, artist and progress of the current track
+	  on the chosen display (the layout follows its resolution) and offers touch
+	  controls for play/pause, skipping, seeking and the volume. See
+	  prj.conf for the LVGL configuration it needs, and boards/<board>.conf
+	  for what depends on the display of a board.
+
+if ZSPOT_UI
+
+config ZSPOT_BATTERY
+	bool "Battery indicator"
+	default y
+	depends on $(dt_alias_enabled,fuel-gauge0)
+	select FUEL_GAUGE
+	help
+	  Shows the charge level reported by the fuel gauge behind the
+	  devicetree alias fuel-gauge0 next to the network indicator. Only
+	  available when the board has that alias and its node is enabled.
+
+config ZSPOT_BATTERY_POLL_SECONDS
+	int "Seconds between two readings of the fuel gauge"
+	default 30
+	range 1 3600
+
+config ZSPOT_SCREEN_TIMEOUT_SECONDS
+	int "Seconds without a touch after which the screen turns off"
+	default 60
+	range 0 3600
+	help
+	  Turns the display off, and its backlight when the board has the
+	  devicetree alias zspot-backlight (a regulator), once the screen has
+	  not been touched for this long. The next touch turns it back on and
+	  does nothing else. Playback is not affected. 0 keeps the screen on.
+
+endif # ZSPOT_UI
+
+config ZSPOT_USERNAME
+	string "Spotify username (development only)"
+	default ""
+	help
+	  Together with ZSPOT_PASSWORD, logs in with a username and
+	  password instead of the zeroconf hand-over. Spotify no longer accepts
+	  password logins from third-party clients for most accounts, but the
+	  attempt still exercises access point resolution, the handshake and
+	  the authentication exchange, which is useful on native_sim.
+
+config ZSPOT_WATCHDOG
+	bool "Restart the player when a thread it depends on has stopped"
+	select WATCHDOG
+	select TASK_WDT
+	help
+	  The system workqueue and, with ZSPOT_UI, the thread of the screen
+	  feed a task watchdog, with the hardware watchdog of the board
+	  (devicetree alias watchdog0) behind it.
+
+if ZSPOT_WATCHDOG
+
+# The hardware watchdog is fed every second and resets a stopped kernel in two
+configdefault TASK_WDT_MIN_TIMEOUT
+	default 1000
+
+config ZSPOT_WATCHDOG_TIMEOUT_SECONDS
+	int "Seconds a thread may stop for before the player restarts"
+	default 60
+	range 10 600
+	help
+	  A thread of ZSPOT_WATCHDOG that has not fed for this long restarts
+	  the player. A Web API request of the screen takes up to the HTTP
+	  timeout, so this is well above it.
+
+endif # ZSPOT_WATCHDOG
 
 config ZSPOT_WEB_CREDENTIALS_BUILT_IN
 	bool "Build the Web API credentials into the firmware"
@@ -160,71 +227,6 @@ config ZSPOT_WEB_REFRESH_TOKEN
 	default "$(ZSPOT_WEB_REFRESH_TOKEN)"
 
 endif # ZSPOT_WEB_CREDENTIALS_BUILT_IN
-
-config ZSPOT_UI
-	bool "Now Playing screen (LVGL)"
-	depends on LVGL && LV_Z_RUN_LVGL_ON_WORKQUEUE && LV_USE_TJPGD
-	help
-	  Shows the cover art, title, artist and progress of the current track
-	  on the chosen display (the layout follows its resolution) and offers touch
-	  controls for play/pause, skipping, seeking and the volume. See
-	  prj.conf for the LVGL configuration it needs, and boards/<board>.conf
-	  for what depends on the display of a board.
-
-if ZSPOT_UI
-
-config ZSPOT_BATTERY
-	bool "Battery indicator"
-	default y
-	depends on $(dt_alias_enabled,fuel-gauge0)
-	select FUEL_GAUGE
-	help
-	  Shows the charge level reported by the fuel gauge behind the
-	  devicetree alias fuel-gauge0 next to the network indicator. Only
-	  available when the board has that alias and its node is enabled.
-
-config ZSPOT_BATTERY_POLL_SECONDS
-	int "Seconds between two readings of the fuel gauge"
-	default 30
-	range 1 3600
-
-config ZSPOT_SCREEN_TIMEOUT_SECONDS
-	int "Seconds without a touch after which the screen turns off"
-	default 60
-	range 0 3600
-	help
-	  Turns the display off, and its backlight when the board has the
-	  devicetree alias zspot-backlight (a regulator), once the screen has
-	  not been touched for this long. The next touch turns it back on and
-	  does nothing else. Playback is not affected. 0 keeps the screen on.
-
-endif # ZSPOT_UI
-
-config ZSPOT_WATCHDOG
-	bool "Restart the player when a thread it depends on has stopped"
-	select WATCHDOG
-	select TASK_WDT
-	help
-	  The system workqueue and, with ZSPOT_UI, the thread of the screen
-	  feed a task watchdog, with the hardware watchdog of the board
-	  (devicetree alias watchdog0) behind it.
-
-if ZSPOT_WATCHDOG
-
-config ZSPOT_WATCHDOG_TIMEOUT_SECONDS
-	int "Seconds a thread may stop for before the player restarts"
-	default 60
-	range 10 600
-	help
-	  A thread of ZSPOT_WATCHDOG that has not fed for this long restarts
-	  the player. A Web API request of the screen takes up to the HTTP
-	  timeout, so this is well above it.
-
-# The hardware watchdog is fed every second and resets a stopped kernel in two
-configdefault TASK_WDT_MIN_TIMEOUT
-	default 1000
-
-endif # ZSPOT_WATCHDOG
 
 endmenu # zspot player
 
