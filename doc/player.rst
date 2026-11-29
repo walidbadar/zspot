@@ -218,24 +218,24 @@ Application options
 
    * - Kconfig
      - Purpose
-   * - ``ZSPOT_CREDENTIALS_STORED``
-     - Keep the Spotify and the Web API credentials on the device, encrypted
-       (on by default where the settings subsystem is enabled)
-   * - ``ZSPOT_CREDENTIALS_JSON``
-     - Credentials given to the build; skips the zeroconf hand-over and
-       takes precedence over stored ones
    * - ``ZSPOT_AUDIO_QUALITY_96``, ``ZSPOT_AUDIO_QUALITY_160``,
        ``ZSPOT_AUDIO_QUALITY_320``
      - Bit rate of the stream that is asked for (160 kbit/s by default)
+   * - ``ZSPOT_BATTERY_POLL_SECONDS``
+     - Interval between two fuel gauge readings
+   * - ``ZSPOT_CREDENTIALS_JSON``
+     - Credentials given to the build; skips the zeroconf hand-over and
+       takes precedence over stored ones
+   * - ``ZSPOT_CREDENTIALS_STORED``
+     - Keep the Spotify and the Web API credentials on the device, encrypted
+       (on by default where the settings subsystem is enabled)
+   * - ``ZSPOT_PCM_TAP`` / ``ZSPOT_PCM_TAP_PORT``
+     - Copy of the audio over TCP
+   * - ``ZSPOT_SCREEN_TIMEOUT_SECONDS``
+     - Idle time before the screen turns off (0: never)
    * - ``ZSPOT_WATCHDOG_TIMEOUT_SECONDS``
      - How long the system workqueue or the UI thread may stop for before
        the player restarts (60 s)
-   * - ``ZSPOT_SCREEN_TIMEOUT_SECONDS``
-     - Idle time before the screen turns off (0: never)
-   * - ``ZSPOT_BATTERY_POLL_SECONDS``
-     - Interval between two fuel gauge readings
-   * - ``ZSPOT_PCM_TAP`` / ``ZSPOT_PCM_TAP_PORT``
-     - Copy of the audio over TCP
    * - ``ZSPOT_WEB_CREDENTIALS_BUILT_IN``
      - Build the Web API credentials of the environment into the firmware,
        to carry them to a device once; off by default
