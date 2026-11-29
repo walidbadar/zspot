@@ -21,6 +21,7 @@ target_sources(app PRIVATE
 )
 
 target_sources_ifdef(CONFIG_WIFI_CREDENTIALS_CONNECT_STORED app PRIVATE src/wifi.c)
+target_sources_ifdef(CONFIG_SNTP                            app PRIVATE src/clock.c)
 target_sources_ifdef(CONFIG_ZSPOT_CREDENTIALS_STORED        app PRIVATE src/credentials.c)
 target_sources_ifdef(CONFIG_SETTINGS                        app PRIVATE src/track.c)
 target_sources_ifdef(CONFIG_ZSPOT_PCM_TAP                   app PRIVATE src/pcm_tap.c)
@@ -34,6 +35,12 @@ target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
 )
 
 # --- TLS ------------------------------------------------------------------
+
+# The clock runs from the time of the build until an NTP server has answered
+# (src/clock.c): the certificates are checked against it. Taken at configure
+# time, and from SOURCE_DATE_EPOCH when that is set.
+string(TIMESTAMP ZSPOT_BUILD_EPOCH "%s" UTC)
+target_compile_definitions(app PRIVATE ZSPOT_BUILD_EPOCH=${ZSPOT_BUILD_EPOCH})
 
 # Mbed TLS is built with zspot_mbedtls_config.h (CONFIG_MBEDTLS_USER_CONFIG_FILE)
 zephyr_include_directories(mbedtls)

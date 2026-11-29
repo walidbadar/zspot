@@ -87,8 +87,13 @@ nothing is verified.
   the exchange with a key of Spotify. The library gives the session up when
   that signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``), and
   again when a packet of the session arrives with a wrong MAC.
-- The validity period of a certificate is not checked, as the device has no
-  clock that is set.
+- The validity period of a certificate is checked against the clock of the
+  device (``CONFIG_MBEDTLS_HAVE_TIME_DATE``). The device has no clock that
+  keeps running: ``app/src/clock.c`` sets it from an NTP server
+  (``CONFIG_ZSPOT_CLOCK_SERVER``) once the network is up and checks it once a
+  day. Until the server has answered, the clock runs from the time of the
+  build, so that a certificate that was valid then passes; one that has
+  expired since passes as well until the server is reached.
 
 TLS sessions
 ************

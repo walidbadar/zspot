@@ -103,6 +103,18 @@ config ZSPOT_CREDENTIALS_STORED
 configdefault SECURE_STORAGE_ITS_MAX_DATA_SIZE
 	default 1024 if ZSPOT_CREDENTIALS_STORED
 
+config ZSPOT_CLOCK_SERVER
+	string "NTP server that sets the clock"
+	default "pool.ntp.org"
+	depends on SNTP
+	help
+	  The certificates of the servers are checked for their validity
+	  period against the clock of the device, which has none that keeps
+	  running. The clock is set from this server once the network is up
+	  and checked against it once a day. Until the server has answered it
+	  runs from the time of the build, under which a certificate that was
+	  valid then passes, also one that has expired since.
+
 config ZSPOT_WEB_CREDENTIALS_BUILT_IN
 	bool "Build the Web API credentials into the firmware"
 	help

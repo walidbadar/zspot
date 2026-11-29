@@ -38,6 +38,7 @@
 #include "ui.h"
 #include "battery.h"
 #include "certs.h"
+#include "clock.h"
 #include "credentials.h"
 #include "track.h"
 #include "webapi.h"
@@ -549,6 +550,9 @@ int main(void)
 	}
 
 	pcm_tap_init();
+
+	/* The certificates are checked against it; without a server it runs from the build */
+	(void)clock_init();
 
 	ret = certs_register();
 	if (ret != 0) {
