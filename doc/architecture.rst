@@ -76,10 +76,12 @@ look-up, the login, the Web API and its tokens, the covers and the lyrics.
 The library is told which with ``CONFIG_ZSPOT_TLS_SEC_TAG``; without it,
 nothing is verified.
 
-- The audio CDN is not verified unless ``CONFIG_ZSPOT_TLS_VERIFY_CDN`` is
-  set. Spotify names a CDN per track, and they do not share an authority;
-  the audio is encrypted with a key that arrives over the session, so
-  nothing can be read or replaced on the way.
+- The audio CDNs are verified as well (``CONFIG_ZSPOT_TLS_VERIFY_CDN``).
+  Spotify names a CDN per track, and they do not share an authority: a
+  track on a CDN whose root is not among the five cannot be played, and
+  the player logs the failed handshake. The audio itself is encrypted with
+  a key that arrives over the session, so the verification protects the
+  parsers of the response and of the Ogg stream, not the content.
 - The session with the access point is not TLS. It is encrypted with keys
   from a Diffie-Hellman exchange, and the access point signs its half of
   the exchange with a key of Spotify. The library gives the session up when
