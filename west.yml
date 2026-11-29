@@ -16,9 +16,10 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      # main after v4.5.0 (v4.5.0-4652-ga844adec70f), with the Wi-Fi
-      # credentials stored through PSA Protected Storage (PR #121466)
-      revision: a844adec70ff2802c3b769b47c03a3a52001b84b
+      # main after v4.5.0 (v4.5.0-5408-gadd26c03d61), with the DTLS
+      # transport of mcumgr able to require a client certificate
+      # (MCUMGR_TRANSPORT_UDP_DTLS_CLIENT_AUTH)
+      revision: add26c03d61f469481fefca6256da82a3aff831a
       import:
         # Only the modules the library and the player application need
         name-allowlist:
