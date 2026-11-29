@@ -98,6 +98,17 @@ config ZSPOT_HTTP_RECV_BUF_SIZE
 	int "HTTP client receive buffer size"
 	default 2048
 
+config ZSPOT_HTTP_BODY_MAX_SIZE
+	int "Largest response body collected in memory"
+	default 16384
+	help
+	  A response that the caller gives no buffer for is collected in
+	  memory, up to this many bytes: room for the JSON of the access point
+	  look-up and of the storage resolution and for the login5 token. A
+	  request for a piece of a track names the size it expects instead. A
+	  server that sends more, or announces more, ends the request before
+	  the memory is spent on it.
+
 config ZSPOT_EXTERNAL_HEAP
 	bool "Use external memory (shared multi heap) for large buffers"
 	default y

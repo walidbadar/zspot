@@ -41,8 +41,11 @@ void CDNAudioFile::openStream() {
   CSPOT_LOG(info, "Opening HTTP stream to %s", this->cdnUrl.c_str());
 
   // Fetch the first bytes, learn the total size from Content-Range
+  // Each request names the size it expects: a server that sends more than a
+  // piece of a track ends the request, before the memory is spent on it
   auto response = httpConnection->get(
-      cdnUrl, {zspot::HttpConnection::rangeHeader(0, OPUS_HEADER_SIZE - 1)});
+      cdnUrl, {zspot::HttpConnection::rangeHeader(0, OPUS_HEADER_SIZE - 1)},
+      OPUS_HEADER_SIZE);
 
   if (response.body.size() < OPUS_HEADER_SIZE ||
       response.totalLength() <= SPOTIFY_OPUS_HEADER) {
@@ -69,8 +72,8 @@ void CDNAudioFile::openStream() {
   size_t footerSize =
       this->totalFileSize - footerStartLocation + SPOTIFY_OPUS_HEADER;
 
-  response =
-      httpConnection->get(cdnUrl, {zspot::HttpConnection::lastBytesHeader(footerSize)});
+  response = httpConnection->get(
+      cdnUrl, {zspot::HttpConnection::lastBytesHeader(footerSize)}, footerSize);
   if (response.body.size() != footerSize) {
     CSPOT_LOG(error, "CDN footer request returned %u bytes, expected %u",
               static_cast<unsigned>(response.body.size()),
@@ -147,8 +150,10 @@ size_t CDNAudioFile::readBytes(uint8_t* dst, size_t bytes) {
   }
 
   auto response = httpConnection->get(
-      cdnUrl, {zspot::HttpConnection::rangeHeader(
-                  requestPosition, requestPosition + HTTP_BUFFER_SIZE - 1)});
+      cdnUrl,
+      {zspot::HttpConnection::rangeHeader(requestPosition,
+                                          requestPosition + HTTP_BUFFER_SIZE - 1)},
+      HTTP_BUFFER_SIZE);
   if (response.body.empty()) {
     CSPOT_LOG(error, "CDN range request failed (status %d)", response.status);
     return 0;

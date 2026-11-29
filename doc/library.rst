@@ -189,8 +189,10 @@ Configuration
        (-1: no verification)
    * - ``ZSPOT_TLS_VERIFY_CDN``
      - Verify the servers of the audio CDN as well
-   * - ``ZSPOT_HTTP_TIMEOUT_MS``, ``ZSPOT_HTTP_RECV_BUF_SIZE``
-     - HTTP client settings
+   * - ``ZSPOT_HTTP_TIMEOUT_MS``, ``ZSPOT_HTTP_RECV_BUF_SIZE``,
+       ``ZSPOT_HTTP_BODY_MAX_SIZE``
+     - HTTP client settings: the timeout, the receive buffer, and the largest
+       response body collected in memory (16 KB by default)
    * - ``ZSPOT_CDN_CHUNK_SIZE``
      - Bytes of a track fetched per request (14 KB by default)
    * - ``ZSPOT_MDNS``, ``ZSPOT_ZEROCONF``, ``ZSPOT_ZEROCONF_PORT``

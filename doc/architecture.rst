@@ -82,6 +82,10 @@ nothing is verified.
   the player logs the failed handshake. The audio itself is encrypted with
   a key that arrives over the session, so the verification protects the
   parsers of the response and of the Ogg stream, not the content.
+- A response body is collected up to the size the request expects: a piece
+  of a track, or ``CONFIG_ZSPOT_HTTP_BODY_MAX_SIZE`` for the JSON of the
+  look-ups. A server that sends more, or announces more, ends the request
+  before the memory is spent on it.
 - The session with the access point is not TLS. It is encrypted with keys
   from a Diffie-Hellman exchange, and the access point signs its half of
   the exchange with a key of Spotify. The library gives the session up when

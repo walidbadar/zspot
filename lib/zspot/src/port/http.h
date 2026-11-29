@@ -63,8 +63,12 @@ struct HttpResponse {
  *
  * Requests are executed synchronously; the body is collected into
  * HttpResponse::body, or stored in the buffer that the request names. The
- * latter saves a response of unknown size from being held twice, or without
- * a limit.
+ * latter saves a response of unknown size from being held twice.
+ *
+ * A body that is collected is held to a limit: the size the request names
+ * as @p body_max, or CONFIG_ZSPOT_HTTP_BODY_MAX_SIZE without one. A server
+ * that sends more, or announces more, ends the request before the memory
+ * is spent on it.
  */
 class HttpConnection
 {
@@ -97,16 +101,18 @@ public:
 
 	/**
 	 * Performs a request on this connection, opening or re-opening it when
-	 * necessary. Throws std::runtime_error when the transfer fails.
+	 * necessary. Throws std::runtime_error when the transfer fails, or when
+	 * the body collected would pass @p body_max (0: the configured limit).
 	 */
 	HttpResponse request(const char *method, const std::string &url,
 			     const Headers &headers = {}, const std::vector<uint8_t> &payload = {},
 			     const char *content_type = nullptr, uint8_t *into = nullptr,
-			     size_t into_size = 0);
+			     size_t into_size = 0, size_t body_max = 0);
 
-	HttpResponse get(const std::string &url, const Headers &headers = {})
+	HttpResponse get(const std::string &url, const Headers &headers = {},
+			 size_t body_max = 0)
 	{
-		return request("GET", url, headers);
+		return request("GET", url, headers, {}, nullptr, nullptr, 0, body_max);
 	}
 
 	/** One-shot helper: connect, request, close. */
@@ -114,7 +120,7 @@ public:
 				  const Headers &headers = {},
 				  const std::vector<uint8_t> &payload = {},
 				  const char *content_type = nullptr, uint8_t *into = nullptr,
-				  size_t into_size = 0);
+				  size_t into_size = 0, size_t body_max = 0);
 
 	static std::string rangeHeader(size_t from, size_t to);
 	static std::string lastBytesHeader(size_t bytes);
@@ -122,7 +128,7 @@ public:
 private:
 	int execute(const char *method, const HttpUrl &url, const Headers &headers,
 		    const std::vector<uint8_t> &payload, const char *content_type,
-		    uint8_t *into, size_t into_size, HttpResponse &response);
+		    uint8_t *into, size_t into_size, size_t body_max, HttpResponse &response);
 
 	int sock_ = -1;
 	HttpUrl url_;

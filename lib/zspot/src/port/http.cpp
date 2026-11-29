@@ -215,11 +215,16 @@ void HttpConnection::open(const HttpUrl &url)
 namespace
 {
 
-/* A transfer in progress: the response and the buffer of the caller, if any */
+/*
+ * A transfer in progress: the response, the buffer of the caller, if any, and
+ * otherwise how much body may be collected, with whether the server passed it
+ */
 struct Transfer {
 	HttpResponse *response;
 	uint8_t *into;
 	size_t into_size;
+	size_t body_max;
+	bool exceeded;
 };
 
 int on_response(struct http_response *rsp, enum http_final_call final_data, void *user_data)
@@ -229,6 +234,17 @@ int on_response(struct http_response *rsp, enum http_final_call final_data, void
 
 	if (rsp->body_frag_start != nullptr && rsp->body_frag_len > 0) {
 		if (transfer->into == nullptr) {
+			/*
+			 * The body collected is held to the limit, by what the
+			 * server announces and by what it sends: past it the
+			 * transfer is ended (a negative return aborts it) rather
+			 * than read to its end
+			 */
+			if ((rsp->cl_present && rsp->content_length > transfer->body_max) ||
+			    rsp->body_frag_len > transfer->body_max - out->body.size()) {
+				transfer->exceeded = true;
+				return -EMSGSIZE;
+			}
 			out->body.insert(out->body.end(), rsp->body_frag_start,
 					 rsp->body_frag_start + rsp->body_frag_len);
 		} else {
@@ -276,13 +292,15 @@ enum http_method to_method(const char *method)
 
 int HttpConnection::execute(const char *method, const HttpUrl &url, const Headers &headers,
 			    const std::vector<uint8_t> &payload, const char *content_type,
-			    uint8_t *into, size_t into_size, HttpResponse &response)
+			    uint8_t *into, size_t into_size, size_t body_max, HttpResponse &response)
 {
 	std::vector<std::string> lines;
 	std::vector<const char *> header_fields;
 	std::vector<uint8_t> recv_buf(CONFIG_ZSPOT_HTTP_RECV_BUF_SIZE);
-	Transfer transfer = {&response, into, into_size};
+	Transfer transfer = {&response, into, into_size,
+			     body_max != 0 ? body_max : CONFIG_ZSPOT_HTTP_BODY_MAX_SIZE, false};
 	struct http_request req;
+	int ret;
 
 	lines.reserve(headers.size());
 	header_fields.reserve(headers.size() + 1);
@@ -313,12 +331,19 @@ int HttpConnection::execute(const char *method, const HttpUrl &url, const Header
 	}
 	req.content_type_value = content_type;
 
-	return http_client_req(sock_, &req, CONFIG_ZSPOT_HTTP_TIMEOUT_MS, &transfer);
+	ret = http_client_req(sock_, &req, CONFIG_ZSPOT_HTTP_TIMEOUT_MS, &transfer);
+	if (transfer.exceeded) {
+		LOG_ERR("%s %s: a body of more than %u bytes refused", method, url.host.c_str(),
+			static_cast<unsigned int>(transfer.body_max));
+		return -EMSGSIZE;
+	}
+	return ret;
 }
 
 HttpResponse HttpConnection::request(const char *method, const std::string &url,
 				     const Headers &headers, const std::vector<uint8_t> &payload,
-				     const char *content_type, uint8_t *into, size_t into_size)
+				     const char *content_type, uint8_t *into, size_t into_size,
+				     size_t body_max)
 {
 	HttpUrl parsed = HttpUrl::parse(url);
 	HttpResponse response;
@@ -329,14 +354,14 @@ HttpResponse HttpConnection::request(const char *method, const std::string &url,
 		open(parsed);
 	}
 
-	ret = execute(method, parsed, headers, payload, content_type, into, into_size,
-			      response);
-	if (ret < 0 && used_) {
+	ret = execute(method, parsed, headers, payload, content_type, into, into_size, body_max,
+		      response);
+	if (ret < 0 && ret != -EMSGSIZE && used_) {
 		/* The keep-alive connection was dropped by the server; retry once. */
 		LOG_DBG("Keep-alive request failed (%d), reconnecting", ret);
 		open(parsed);
 		ret = execute(method, parsed, headers, payload, content_type, into, into_size,
-			      response);
+			      body_max, response);
 	}
 
 	if (ret < 0) {
@@ -355,11 +380,13 @@ HttpResponse HttpConnection::request(const char *method, const std::string &url,
 
 HttpResponse HttpConnection::fetch(const char *method, const std::string &url,
 				   const Headers &headers, const std::vector<uint8_t> &payload,
-				   const char *content_type, uint8_t *into, size_t into_size)
+				   const char *content_type, uint8_t *into, size_t into_size,
+				   size_t body_max)
 {
 	HttpConnection connection;
 
-	return connection.request(method, url, headers, payload, content_type, into, into_size);
+	return connection.request(method, url, headers, payload, content_type, into, into_size,
+				  body_max);
 }
 
 std::string HttpConnection::rangeHeader(size_t from, size_t to)
