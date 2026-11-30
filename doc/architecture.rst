@@ -139,6 +139,17 @@ TLS with session tickets for TLS 1.2 (``app/mbedtls/zspot_mbedtls_config.h``)
 and lets Zephyr keep six sessions
 (``CONFIG_NET_SOCKETS_TLS_MAX_CLIENT_SESSION_COUNT``).
 
+Random numbers
+**************
+
+Every random number of the cryptography is read from the hardware generator
+of the SoC at the moment it is needed: Mbed TLS is built with
+``CONFIG_MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG``, so PSA keeps no seeded generator
+that a poor start could taint, and the fallback to a non-cryptographic
+generator stays off. TLS and the secure storage draw their first numbers once
+the Wi-Fi radio runs, which is the condition under which the generator of the
+ESP32 is rated.
+
 Memory
 ******
 
