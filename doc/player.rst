@@ -53,9 +53,10 @@ The network can also be entered from a phone, which is the way for a player
 without a screen (``CONFIG_ZSPOT_PROVISIONING``, on where the board has the
 button alias). Hold the button for three seconds: the player becomes an open
 access point named ``zspot-`` and the last four digits of its MAC address,
-and the screen says so. Join it and open ``http://192.168.4.1``; the page
-takes the name and password of a network, which the player stores and
-connects to, leaving its own network. Without a network entered, the access
+and the screen says so. Join it and open ``192.168.4.1``, which leads to
+``https://192.168.4.1``, past the warning about the certificate, which is the
+player's own; the page takes the name and password of a network, which the
+player stores and connects to, leaving its own network. Without a network entered, the access
 point goes after ten minutes (``CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS``).
 ``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2
 password.
@@ -189,8 +190,8 @@ over ``zeth``, the server listening on every interface:
 
 .. code-block:: sh
 
-   curl http://192.0.2.1/
-   curl -d 'ssid=Home&password=pass+word' http://192.0.2.1/
+   curl -k https://192.0.2.1/
+   curl -k -d 'ssid=Home&password=pass+word' https://192.0.2.1/
 
 A build with ``-DCONFIG_LOG=y`` logs the steps and the network stored.
 

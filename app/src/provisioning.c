@@ -22,6 +22,7 @@
 #include <zephyr/net/net_if.h>
 #include <zephyr/net/net_ip.h>
 #include <zephyr/net/net_mgmt.h>
+#include <zephyr/net/tls_credentials.h>
 #include <zephyr/net/wifi_mgmt.h>
 
 #include "ui.h"
@@ -34,7 +35,7 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 #define ADDRESS     "192.168.4.1"
 #define NETMASK     "255.255.255.0"
 #define FIRST_LEASE "192.168.4.2"
-#define PAGE_URL    "http://" ADDRESS
+#define PAGE_URL    "https://" ADDRESS
 
 /* How long the access point stays: without a network entered, and once one is */
 #define TIMEOUT     K_SECONDS(CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS)
@@ -45,6 +46,9 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 /* The form as the browser sends it ("ssid=...&password=..."), and the page */
 #define FORM_MAX 256
 #define PAGE_MAX 1024
+
+/* The certificate of the page, made by the build (CMakeLists.txt), under a tag after the roots' */
+#define TLS_TAG 110
 
 #define PAGE_HEAD                                                                                  \
 	"<!doctype html><html><head><meta charset=\"utf-8\">"                                      \
@@ -60,11 +64,20 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 	"<label>Password<input name=\"password\" type=\"password\" maxlength=\"63\"></label>"      \
 	"<button>Join</button></form>"
 #define NOT_UNDERSTOOD_HTML "<p>The form was not understood.</p><p><a href=\"/\">Back</a></p>"
+#define REDIRECT_HTML       "<p><a href=\"" PAGE_URL "/\">The page is here.</a></p>"
 #define JOINING_HTML                                                                               \
 	"<p>The player stores the network and connects to it; this access point goes in a moment.</p>"
 
 static const struct device *const button = DEVICE_DT_GET(DT_ALIAS(zspot_button));
+static uint16_t https_port = 443;
 static uint16_t http_port = 80;
+static const sec_tag_t tls_tags[] = {TLS_TAG};
+static const unsigned char certificate[] = {
+#include "certs/provisioning.der.inc"
+};
+static const unsigned char certificate_key[] = {
+#include "certs/provisioning_key.der.inc"
+};
 
 /* The access point and the network entered on its page */
 static char ssid[WIFI_SSID_MAX_LEN + 1];
@@ -198,10 +211,63 @@ static struct http_resource_detail_dynamic page_detail = {
 	.cb = page_handler,
 };
 
-HTTP_SERVICE_DEFINE(provisioning_service, NULL, &http_port, 1, 2, NULL, NULL, NULL);
+HTTPS_SERVICE_DEFINE(provisioning_service, NULL, &https_port, 1, 2, NULL, NULL, NULL, tls_tags,
+		     sizeof(tls_tags));
 HTTP_RESOURCE_DEFINE(provisioning_page, provisioning_service, "/", &page_detail);
 
+/* Browsers try plain HTTP first: port 80 sends them on to the page, whatever the path */
+static int redirect_handler(struct http_client_ctx *client, enum http_transaction_status status,
+			    const struct http_request_ctx *request,
+			    struct http_response_ctx *response, void *user_data)
+{
+	static const struct http_header location = {.name = "Location", .value = PAGE_URL "/"};
+
+	ARG_UNUSED(client);
+	ARG_UNUSED(request);
+	ARG_UNUSED(user_data);
+
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0;
+	}
+
+	response->status = HTTP_302_FOUND;
+	response->headers = &location;
+	response->header_count = 1;
+	response->body = (const uint8_t *)REDIRECT_HTML;
+	response->body_len = sizeof(REDIRECT_HTML) - 1;
+	response->final_chunk = true;
+	return 0;
+}
+
+static struct http_resource_detail_dynamic redirect_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_GET) | BIT(HTTP_POST),
+	},
+	.cb = redirect_handler,
+};
+
+HTTP_SERVICE_DEFINE(redirect_service, NULL, &http_port, 1, 2, NULL, &redirect_detail.common, NULL);
+
 /* --- The access point ----------------------------------------------------- */
+
+static int certificate_add(void)
+{
+	static bool added;
+	int ret;
+
+	if (added) {
+		return 0;
+	}
+	ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PUBLIC_CERTIFICATE, certificate,
+				 sizeof(certificate));
+	if (ret == 0) {
+		ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PRIVATE_KEY, certificate_key,
+					 sizeof(certificate_key));
+	}
+	added = ret == 0;
+	return ret;
+}
 
 static struct net_in_addr address_of(const char *text)
 {
@@ -286,9 +352,14 @@ static void start(struct k_work *work)
 			       NOTICE_TIMEOUT_MS);
 		return;
 	}
-	ret = http_server_start();
+	ret = certificate_add();
 	if (ret != 0) {
-		LOG_ERR("Cannot start the page (%d)", ret);
+		LOG_ERR("Cannot register the certificate of the page (%d)", ret);
+	} else {
+		ret = http_server_start();
+		if (ret != 0) {
+			LOG_ERR("Cannot start the page (%d)", ret);
+		}
 	}
 
 	active = true;

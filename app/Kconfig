@@ -169,12 +169,16 @@ config ZSPOT_PROVISIONING
 	depends on WIFI_CREDENTIALS && WIFI_USAGE_MODE_STA_AP && $(dt_alias_enabled,zspot-button)
 	select HTTP_SERVER
 	select NET_DHCPV4_SERVER
+	select NET_SOCKETS_SOCKOPT_TLS
+	select TLS_CREDENTIALS
 	help
 	  Holding the button behind the devicetree alias zspot-button for
 	  three seconds turns the player into an access point, zspot-<the end
-	  of its MAC address>, with a page at http://192.168.4.1 that takes the
-	  name and password of a network. The player stores them, leaves the
-	  access point and connects.
+	  of its MAC address>, with a page at https://192.168.4.1 that takes
+	  the name and password of a network. The player stores them, leaves
+	  the access point and connects. The page has a certificate of its
+	  own, made by the build with openssl; the browser warns about it.
+	  Port 80 sends a browser on to the page.
 
 if ZSPOT_PROVISIONING
 
@@ -192,6 +196,14 @@ config ZSPOT_PROVISIONING_TIMEOUT_SECONDS
 # The request of a phone's browser is longer than the default buffer
 configdefault HTTP_SERVER_CLIENT_BUFFER_SIZE
 	default 1024
+
+# The page and the redirect to it
+configdefault HTTP_SERVER_NUM_SERVICES
+	default 2
+
+# The TLS handshake with the phone runs on the server's thread
+configdefault HTTP_SERVER_STACK_SIZE
+	default 8192
 
 # Browsers speak HTTP/1.1 to a plain-HTTP page
 configdefault HTTP_SERVER_VERSION_2

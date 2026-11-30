@@ -18,6 +18,8 @@ Requirements
      chmod +x ~/.venvs/protoc/bin/protoc
      export PATH=~/.venvs/protoc/bin:$PATH
 
+- ``openssl`` at build time, for the certificate of the Wi-Fi setup page
+  (``CONFIG_ZSPOT_PROVISIONING``).
 - A board with IPv4 networking and about 300 KB of heap for the protocol.
   With PSRAM (``CONFIG_ZSPOT_EXTERNAL_HEAP``) most of it comes from external
   memory.

@@ -36,11 +36,12 @@ target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
   src/lyrics.c
 )
 
-# The HTTP service of the Wi-Fi setup keeps its resources in a section of its own
+# The HTTP services of the Wi-Fi setup keep their resources in sections of their own
 if(CONFIG_ZSPOT_PROVISIONING)
   zephyr_linker_sources(SECTIONS src/provisioning.ld)
-  zephyr_linker_section(NAME http_resource_desc_provisioning_service
-    KVMA RAM_REGION GROUP RODATA_REGION)
+  foreach(service provisioning_service redirect_service)
+    zephyr_linker_section(NAME http_resource_desc_${service} KVMA RAM_REGION GROUP RODATA_REGION)
+  endforeach()
 endif()
 
 # --- TLS ------------------------------------------------------------------
@@ -68,6 +69,32 @@ foreach(cert ${root_certs})
     ${ZEPHYR_BINARY_DIR}/include/generated/certs/${cert}.der.inc
   )
 endforeach()
+
+# The certificate of the Wi-Fi setup page (src/provisioning.c), signed by
+# itself: made once per build directory with openssl, with a P-256 key, for ten
+# years
+if(CONFIG_ZSPOT_PROVISIONING)
+  find_program(OPENSSL openssl REQUIRED)
+  set(page_certs ${APPLICATION_BINARY_DIR}/certs)
+  add_custom_command(
+    OUTPUT ${page_certs}/provisioning.der ${page_certs}/provisioning_key.der
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${page_certs}
+    COMMAND ${OPENSSL} req -x509 -quiet -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
+      -nodes -days 3650 -subj /CN=zspot
+      -keyout ${page_certs}/provisioning_key.pem -out ${page_certs}/provisioning.pem
+    COMMAND ${OPENSSL} x509 -in ${page_certs}/provisioning.pem
+      -outform DER -out ${page_certs}/provisioning.der
+    COMMAND ${OPENSSL} pkcs8 -topk8 -nocrypt -in ${page_certs}/provisioning_key.pem
+      -outform DER -out ${page_certs}/provisioning_key.der
+    COMMENT "Making the certificate of the Wi-Fi setup page"
+  )
+  foreach(file provisioning provisioning_key)
+    generate_inc_file_for_target(app
+      ${page_certs}/${file}.der
+      ${ZEPHYR_BINARY_DIR}/include/generated/certs/${file}.der.inc
+    )
+  endforeach()
+endif()
 
 # --- native_sim: west build -t run_tap ------------------------------------
 
