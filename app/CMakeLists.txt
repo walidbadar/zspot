@@ -79,7 +79,7 @@ if(CONFIG_ZSPOT_PROVISIONING)
   add_custom_command(
     OUTPUT ${page_certs}/provisioning.der ${page_certs}/provisioning_key.der
     COMMAND ${CMAKE_COMMAND} -E make_directory ${page_certs}
-    COMMAND ${OPENSSL} req -x509 -quiet -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
+    COMMAND ${OPENSSL} req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1
       -nodes -days 3650 -subj /CN=zspot
       -keyout ${page_certs}/provisioning_key.pem -out ${page_certs}/provisioning.pem
     COMMAND ${OPENSSL} x509 -in ${page_certs}/provisioning.pem
