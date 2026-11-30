@@ -27,6 +27,7 @@ manifest:
           - hal_espressif
           - lvgl
           - mbedtls
+          - mcuboot
           - tf-psa-crypto
           - nanopb
           - picolibc

@@ -48,5 +48,6 @@ A Spotify Premium account is required.
    hardware
    library
    architecture
+   security
    troubleshooting
    licence

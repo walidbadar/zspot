@@ -20,6 +20,8 @@ Requirements
 
 - ``openssl`` at build time, for the certificate of the Wi-Fi setup page
   (``CONFIG_ZSPOT_PROVISIONING``).
+- MCUboot, which the manifest brings, for an image that only a bootloader
+  checking its signature starts (:doc:`security`).
 - A board with IPv4 networking and about 300 KB of heap for the protocol.
   With PSRAM (``CONFIG_ZSPOT_EXTERNAL_HEAP``) most of it comes from external
   memory.

@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Muhammad Waleed Badar
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The key the images are signed with (doc/security.rst), from the environment
+# of the build; MCUboot's development key without it. Defined before the
+# bootloader's defaults, so that it comes first.
+config BOOT_SIGNATURE_KEY_FILE
+	string
+	default "$(ZSPOT_IMAGE_KEY)" if "$(ZSPOT_IMAGE_KEY)" != ""
+
+source "share/sysbuild/Kconfig"
