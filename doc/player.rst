@@ -186,15 +186,11 @@ command line of the player starts over.
 The Wi-Fi is two simulated radios without a supplicant: the simulator cannot
 join a network and reaches the internet over ``zeth``, but the Wi-Fi setup
 over the access point runs. The button is the left Control key, held for
-three seconds in the display window; the page is then reached from the host
-over ``zeth``, the server listening on every interface:
-
-.. code-block:: sh
-
-   curl -k https://192.0.2.1/
-   curl -k -d 'ssid=Home&password=pass+word' https://192.0.2.1/
-
-A build with ``-DCONFIG_LOG=y`` logs the steps and the network stored.
+three seconds in the display window. ``run_tap`` routes the network of the
+setup into the simulator, so the page is at ``192.168.4.1`` in the host's
+browser as it is on a phone. The simulated radios see no networks; type the
+name of one. A build with ``-DCONFIG_LOG=y`` logs the steps and the network
+stored.
 
 The Spotify app finds devices through mDNS on its own network. To make the
 simulator visible there:

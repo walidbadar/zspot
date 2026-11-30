@@ -6,7 +6,9 @@
 Creates the interface with Zephyr's net-tools (net-setup.sh and nat.conf:
 192.0.2.2 on the host, NAT to the internet), runs the player, and removes the
 interface again once the player has ended: by itself, by Ctrl+C, or killed.
-An interface that is there already is used and left as it is.
+An interface that is there already is used and left as it is. The network of
+the Wi-Fi setup (192.168.4.0/24, src/provisioning.c) is routed into the
+player, so that its page is at 192.168.4.1 on the host as it is on a phone.
 
   native_sim_run.py --net-tools <dir> <zephyr.exe> [options of zephyr.exe]
 
@@ -24,6 +26,9 @@ import time
 
 IFACE = "zeth"
 CONFIG = "nat.conf"
+PLAYER = "192.0.2.1"
+# The network of the Wi-Fi setup, routed to the player
+SETUP_NET = "192.168.4.0/24"
 # The player is given this long to end after SIGINT before it is killed
 STOP_TIMEOUT_S = 3
 
@@ -56,6 +61,18 @@ def net_setup(tools, action):
     return subprocess.run(cmd, cwd=tools, stdout=subprocess.DEVNULL).returncode
 
 
+def route_exists():
+    out = subprocess.run(["ip", "route", "show", SETUP_NET], capture_output=True, text=True)
+    return out.returncode == 0 and out.stdout.strip() != ""
+
+
+def route(action):
+    cmd = ["ip", "route", action, SETUP_NET, "via", PLAYER, "dev", IFACE]
+    if os.geteuid() != 0:
+        cmd.insert(0, "sudo")
+    return subprocess.run(cmd).returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--net-tools", required=True, help="directory of net-setup.sh")
@@ -73,6 +90,13 @@ def main():
         if net_setup(tools, "start") != 0 or not os.path.isdir("/sys/class/net/" + IFACE):
             sys.exit("Cannot create %s" % IFACE)
         created = True
+    routed = False
+    if not route_exists():
+        if route("add") != 0:
+            print("Cannot route %s to the player: its Wi-Fi setup page stays at %s"
+                  % (SETUP_NET, PLAYER), flush=True)
+        else:
+            routed = True
 
     proc = None
     stop_asked_at = []
@@ -110,6 +134,9 @@ def main():
         if proc is not None and proc.poll() is None:
             proc.kill()
             proc.wait()
+        # The route goes with the interface
+        if routed and not created:
+            route("del")
         if created:
             print("Removing %s" % IFACE, flush=True)
             net_setup(tools, "stop")
