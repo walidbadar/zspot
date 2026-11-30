@@ -6,10 +6,8 @@
 
 #include "provisioning.h"
 
-#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include <zephyr/dt-bindings/input/input-event-codes.h>
@@ -25,6 +23,7 @@
 #include <zephyr/net/tls_credentials.h>
 #include <zephyr/net/wifi_mgmt.h>
 
+#include "form.h"
 #include "ui.h"
 #include "wifi.h"
 
@@ -85,47 +84,6 @@ static void start(struct k_work *work);
 static void stop(struct k_work *work);
 static K_WORK_DEFINE(start_work, start);
 static K_WORK_DELAYABLE_DEFINE(stop_work, stop);
-
-/* --- Text that is built up, cut where it would not fit ------------------ */
-
-struct text {
-	char *buf;
-	size_t size;
-	size_t len;
-	bool full;
-};
-
-static void text_add(struct text *text, const char *piece)
-{
-	const size_t len = strlen(piece);
-
-	if (text->full || text->len + len >= text->size) {
-		text->full = true;
-		return;
-	}
-	memcpy(text->buf + text->len, piece, len + 1);
-	text->len += len;
-}
-
-/* A JSON string: quotes, backslashes and control characters escaped */
-static void text_add_json_string(struct text *text, const char *value)
-{
-	char escaped[8];
-
-	text_add(text, "\"");
-	for (; *value != '\0'; value++) {
-		if (*value == '"' || *value == '\\') {
-			snprintf(escaped, sizeof(escaped), "\\%c", *value);
-		} else if ((unsigned char)*value < 0x20) {
-			snprintf(escaped, sizeof(escaped), "\\u%04x", *value);
-		} else {
-			escaped[0] = *value;
-			escaped[1] = '\0';
-		}
-		text_add(text, escaped);
-	}
-	text_add(text, "\"");
-}
 
 /* --- The page and what it asks for ---------------------------------------- */
 
@@ -206,68 +164,17 @@ static int scan_handler(struct http_client_ctx *client, enum http_transaction_st
 	return 0;
 }
 
-/* Where the value of a field starts in the form, or NULL */
-static const char *form_find(const char *name)
-{
-	const size_t name_len = strlen(name);
-	const char *field = form;
-
-	while (field != NULL) {
-		if (strncmp(field, name, name_len) == 0 && field[name_len] == '=') {
-			return field + name_len + 1;
-		}
-		field = strchr(field, '&');
-		if (field != NULL) {
-			field++;
-		}
-	}
-	return NULL;
-}
-
-/* The value as the browser encodes it: "+" for a space, "%XX" for a byte; false when too long */
-static bool form_decode(const char *value, char *out, size_t size)
-{
-	size_t n = 0;
-
-	while (*value != '\0' && *value != '&') {
-		if (n == size - 1) {
-			return false;
-		}
-		if (*value == '+') {
-			out[n++] = ' ';
-			value++;
-		} else if (*value == '%' && isxdigit((unsigned char)value[1]) &&
-			   isxdigit((unsigned char)value[2])) {
-			char hex[3] = {value[1], value[2], '\0'};
-
-			out[n++] = (char)strtoul(hex, NULL, 16);
-			value += 3;
-		} else {
-			out[n++] = *value++;
-		}
-	}
-	out[n] = '\0';
-	return true;
-}
-
-static bool form_field(const char *name, char *out, size_t size)
-{
-	const char *value = form_find(name);
-
-	return value != NULL && form_decode(value, out, size);
-}
-
 /*
  * The whole form is in: store the network and leave the access point. The
  * page's script asks for JSON; a browser without one gets a line of HTML.
  */
 static void form_received(struct http_response_ctx *response)
 {
-	const bool json = form_find("json") != NULL;
+	const bool json = form_find(form, "json") != NULL;
 	struct text text = {.buf = answer, .size = sizeof(answer)};
 
-	if (!form_field("ssid", network, sizeof(network)) || network[0] == '\0' ||
-	    !form_field("password", password, sizeof(password))) {
+	if (!form_field(form, "ssid", network, sizeof(network)) || network[0] == '\0' ||
+	    !form_field(form, "password", password, sizeof(password))) {
 		respond(response, HTTP_400_BAD_REQUEST, json ? &json_type : &html_type,
 			json ? "{\"error\":\"The form was not understood\"}"
 			     : "<!doctype html><meta charset=\"utf-8\"><title>zspot</title>"
