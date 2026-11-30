@@ -18,7 +18,8 @@ as a Zephyr module.
   and volume controls.
 - Search, Your Library (Liked Songs and playlists) and synced lyrics on the
   device.
-- Wi-Fi setup on the screen.
+- Wi-Fi setup on the screen, or from a phone over the player's own access
+  point, for a player without a screen.
 - Runs on the ESP32-S3 (VIEWE UEDX32480035E-WB-A) and on `native_sim`.
 - The protocol library (`lib/zspot`) has a plain C API and can be used
   without the player.
@@ -41,7 +42,8 @@ The full documentation is at <https://walidbadar.github.io/zspot/>.
 - [The library](https://walidbadar.github.io/zspot/library.html): a
   [minimal example](https://walidbadar.github.io/zspot/library.html#minimal-example), the API, events and
   configuration.
-- [Architecture](https://walidbadar.github.io/zspot/architecture.html) and
+- [Architecture](https://walidbadar.github.io/zspot/architecture.html),
+  [Security](https://walidbadar.github.io/zspot/security.html) and
   [Troubleshooting](https://walidbadar.github.io/zspot/troubleshooting.html).
 
 ## Licence
