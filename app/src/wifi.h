@@ -7,6 +7,8 @@
 #ifndef ZSPOT_SAMPLE_WIFI_H_
 #define ZSPOT_SAMPLE_WIFI_H_
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -21,6 +23,13 @@ int wifi_init(void);
  * @brief Scans for networks and lists them in the UI (UI_LIST_WIFI).
  */
 void wifi_scan(void);
+
+/**
+ * @brief Calls back for each network known: the stored ones, then those the
+ *        last scan found.
+ */
+typedef void (*wifi_network_cb)(const char *ssid, bool open, bool saved, void *arg);
+void wifi_networks(wifi_network_cb cb, void *arg);
 
 /**
  * @brief Stores the credentials of a network with the wifi_credentials

@@ -264,6 +264,14 @@ void wifi_forget(const char *ssid)
 	wifi_scan();
 }
 
+void wifi_networks(wifi_network_cb cb, void *arg)
+{
+	for (int i = 0; i < scan_count; i++) {
+		cb(scan_entries[i].ssid, scan_entries[i].security == WIFI_SECURITY_TYPE_NONE,
+		   scan_entries[i].saved, arg);
+	}
+}
+
 void wifi_join(const char *ssid, const char *password)
 {
 	struct net_if *iface = net_if_get_wifi_sta();

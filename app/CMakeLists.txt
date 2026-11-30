@@ -94,6 +94,12 @@ if(CONFIG_ZSPOT_PROVISIONING)
       ${ZEPHYR_BINARY_DIR}/include/generated/certs/${file}.der.inc
     )
   endforeach()
+  # The page itself, compressed for the flash
+  generate_inc_file_for_target(app
+    src/provisioning.html
+    ${ZEPHYR_BINARY_DIR}/include/generated/provisioning.html.gz.inc
+    --gzip
+  )
 endif()
 
 # --- native_sim: west build -t run_tap ------------------------------------

@@ -43,30 +43,16 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 /* How long the screen keeps a notice about the end of the setup */
 #define NOTICE_TIMEOUT_MS 10000
 
-/* The form as the browser sends it ("ssid=...&password=..."), and the page */
-#define FORM_MAX 256
-#define PAGE_MAX 1024
+/* The form as the browser sends it ("ssid=...&password=..."), and the answer to a request */
+#define FORM_MAX   256
+#define ANSWER_MAX 2048
 
 /* The certificate of the page, made by the build (CMakeLists.txt), under a tag after the roots' */
 #define TLS_TAG 110
 
-#define PAGE_HEAD                                                                                  \
-	"<!doctype html><html><head><meta charset=\"utf-8\">"                                      \
-	"<meta name=\"viewport\" content=\"width=device-width\"><title>zspot</title>"               \
-	"<style>body{font-family:sans-serif;margin:2em}"                                           \
-	"input,button{font-size:1.2em;margin:.3em 0 1em;display:block}</style>"                    \
-	"</head><body>"
-#define PAGE_TAIL "</body></html>"
-
-#define FORM_HTML                                                                                  \
-	"<form method=\"post\">"                                                                   \
-	"<label>Network<input name=\"ssid\" maxlength=\"32\" required autofocus></label>"          \
-	"<label>Password<input name=\"password\" type=\"password\" maxlength=\"63\"></label>"      \
-	"<button>Join</button></form>"
-#define NOT_UNDERSTOOD_HTML "<p>The form was not understood.</p><p><a href=\"/\">Back</a></p>"
-#define REDIRECT_HTML       "<p><a href=\"" PAGE_URL "/\">The page is here.</a></p>"
+#define REDIRECT_HTML "<p><a href=\"" PAGE_URL "/\">The page is here.</a></p>"
 #define JOINING_HTML                                                                               \
-	"<p>The player stores the network and connects to it; this access point goes in a moment.</p>"
+	"<!doctype html><meta charset=\"utf-8\"><title>zspot</title><p>Joining %s.</p>"
 
 static const struct device *const button = DEVICE_DT_GET(DT_ALIAS(zspot_button));
 static uint16_t https_port = 443;
@@ -78,6 +64,10 @@ static const unsigned char certificate[] = {
 static const unsigned char certificate_key[] = {
 #include "certs/provisioning_key.der.inc"
 };
+/* The page, src/provisioning.html, compressed by the build */
+static const unsigned char page_gz[] = {
+#include "provisioning.html.gz.inc"
+};
 
 /* The access point and the network entered on its page */
 static char ssid[WIFI_SSID_MAX_LEN + 1];
@@ -86,21 +76,134 @@ static char password[WIFI_PSK_MAX_LEN + 1];
 static bool active;
 static bool entered;
 
-/* The form, received in pieces, and the page sent back */
+/* The form, received in pieces, and the answer sent back */
 static char form[FORM_MAX + 1];
 static size_t form_len;
-static char page[PAGE_MAX];
+static char answer[ANSWER_MAX];
 
 static void start(struct k_work *work);
 static void stop(struct k_work *work);
 static K_WORK_DEFINE(start_work, start);
 static K_WORK_DELAYABLE_DEFINE(stop_work, stop);
 
-/* --- The page ------------------------------------------------------------- */
+/* --- Text that is built up, cut where it would not fit ------------------ */
 
-static void page_set(const char *headline, const char *body)
+struct text {
+	char *buf;
+	size_t size;
+	size_t len;
+	bool full;
+};
+
+static void text_add(struct text *text, const char *piece)
 {
-	snprintf(page, sizeof(page), PAGE_HEAD "<h1>%s</h1>%s" PAGE_TAIL, headline, body);
+	const size_t len = strlen(piece);
+
+	if (text->full || text->len + len >= text->size) {
+		text->full = true;
+		return;
+	}
+	memcpy(text->buf + text->len, piece, len + 1);
+	text->len += len;
+}
+
+/* A JSON string: quotes, backslashes and control characters escaped */
+static void text_add_json_string(struct text *text, const char *value)
+{
+	char escaped[8];
+
+	text_add(text, "\"");
+	for (; *value != '\0'; value++) {
+		if (*value == '"' || *value == '\\') {
+			snprintf(escaped, sizeof(escaped), "\\%c", *value);
+		} else if ((unsigned char)*value < 0x20) {
+			snprintf(escaped, sizeof(escaped), "\\u%04x", *value);
+		} else {
+			escaped[0] = *value;
+			escaped[1] = '\0';
+		}
+		text_add(text, escaped);
+	}
+	text_add(text, "\"");
+}
+
+/* --- The page and what it asks for ---------------------------------------- */
+
+static const struct http_header json_type = {.name = "Content-Type",
+					     .value = "application/json"};
+static const struct http_header html_type = {.name = "Content-Type", .value = "text/html"};
+
+static void respond(struct http_response_ctx *response, enum http_status status,
+		    const struct http_header *type, const char *body)
+{
+	response->status = status;
+	response->headers = type;
+	response->header_count = 1;
+	response->body = (const uint8_t *)body;
+	response->body_len = strlen(body);
+	response->final_chunk = true;
+}
+
+/* One network of the list; the player's own is not offered, one that would not fit is left out */
+static void network_to_json(const char *name, bool open, bool saved, void *arg)
+{
+	struct text *list = arg;
+	char buf[128];
+	struct text entry = {.buf = buf, .size = sizeof(buf)};
+
+	if (strcmp(name, ssid) == 0) {
+		return;
+	}
+	text_add(&entry, list->len > 0 && list->buf[list->len - 1] == '}' ? "," : "");
+	text_add(&entry, "{\"ssid\":");
+	text_add_json_string(&entry, name);
+	text_add(&entry, open ? ",\"open\":true" : ",\"open\":false");
+	text_add(&entry, saved ? ",\"saved\":true}" : ",\"saved\":false}");
+	if (!entry.full) {
+		text_add(list, buf);
+	}
+}
+
+/* GET /networks: the player's name and the networks around */
+static int networks_handler(struct http_client_ctx *client, enum http_transaction_status status,
+			    const struct http_request_ctx *request,
+			    struct http_response_ctx *response, void *user_data)
+{
+	struct text list = {.buf = answer, .size = sizeof(answer)};
+
+	ARG_UNUSED(client);
+	ARG_UNUSED(request);
+	ARG_UNUSED(user_data);
+
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0;
+	}
+
+	text_add(&list, "{\"name\":");
+	text_add_json_string(&list, ssid);
+	text_add(&list, ",\"networks\":[");
+	wifi_networks(network_to_json, &list);
+	text_add(&list, "]}");
+	respond(response, HTTP_200_OK, &json_type, answer);
+	return 0;
+}
+
+/* POST /scan: look for networks again */
+static int scan_handler(struct http_client_ctx *client, enum http_transaction_status status,
+			const struct http_request_ctx *request, struct http_response_ctx *response,
+			void *user_data)
+{
+	ARG_UNUSED(client);
+	ARG_UNUSED(request);
+	ARG_UNUSED(user_data);
+
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0;
+	}
+	wifi_scan();
+	response->status = HTTP_204_NO_CONTENT;
+	response->final_chunk = true;
+	return 0;
 }
 
 /* Where the value of a field starts in the form, or NULL */
@@ -154,27 +257,46 @@ static bool form_field(const char *name, char *out, size_t size)
 	return value != NULL && form_decode(value, out, size);
 }
 
-/* The whole form is in: store the network and leave the access point */
-static void form_received(void)
+/*
+ * The whole form is in: store the network and leave the access point. The
+ * page's script asks for JSON; a browser without one gets a line of HTML.
+ */
+static void form_received(struct http_response_ctx *response)
 {
+	const bool json = form_find("json") != NULL;
+	struct text text = {.buf = answer, .size = sizeof(answer)};
+
 	if (!form_field("ssid", network, sizeof(network)) || network[0] == '\0' ||
 	    !form_field("password", password, sizeof(password))) {
-		page_set("zspot Wi-Fi", NOT_UNDERSTOOD_HTML);
+		respond(response, HTTP_400_BAD_REQUEST, json ? &json_type : &html_type,
+			json ? "{\"error\":\"The form was not understood\"}"
+			     : "<!doctype html><meta charset=\"utf-8\"><title>zspot</title>"
+			       "<p>The form was not understood. <a href=\"/\">Back</a></p>");
 		return;
 	}
 
 	entered = true;
 	LOG_INF("Network \"%s\" entered over the access point", network);
-	page_set("Joining", JOINING_HTML);
+	if (json) {
+		text_add(&text, "{\"joining\":");
+		text_add_json_string(&text, network);
+		text_add(&text, "}");
+	} else {
+		snprintf(answer, sizeof(answer), JOINING_HTML, network);
+	}
+	respond(response, HTTP_200_OK, json ? &json_type : &html_type, answer);
+
 	wifi_join(network, password);
 	memset(password, 0, sizeof(password));
 	k_work_reschedule(&stop_work, LEAVE_DELAY);
 }
 
-static int page_handler(struct http_client_ctx *client, enum http_transaction_status status,
+/* POST /join: the form of the page */
+static int join_handler(struct http_client_ctx *client, enum http_transaction_status status,
 			const struct http_request_ctx *request, struct http_response_ctx *response,
 			void *user_data)
 {
+	ARG_UNUSED(client);
 	ARG_UNUSED(user_data);
 
 	if (status == HTTP_SERVER_TRANSACTION_ABORTED || status == HTTP_SERVER_TRANSACTION_COMPLETE) {
@@ -182,38 +304,78 @@ static int page_handler(struct http_client_ctx *client, enum http_transaction_st
 		return 0;
 	}
 
-	if (client->method == HTTP_GET) {
-		page_set("zspot Wi-Fi", FORM_HTML);
-	} else {
-		const size_t take = MIN(request->data_len, FORM_MAX - form_len);
+	const size_t take = MIN(request->data_len, FORM_MAX - form_len);
 
-		memcpy(form + form_len, request->data, take);
-		form_len += take;
-		if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
-			return 0; /* More of the form to come */
-		}
-		form[form_len] = '\0';
-		form_len = 0;
-		form_received();
+	memcpy(form + form_len, request->data, take);
+	form_len += take;
+	if (status != HTTP_SERVER_REQUEST_DATA_FINAL) {
+		return 0; /* More of the form to come */
 	}
-
-	response->body = (const uint8_t *)page;
-	response->body_len = strlen(page);
-	response->final_chunk = true;
+	form[form_len] = '\0';
+	form_len = 0;
+	form_received(response);
 	return 0;
 }
 
-static struct http_resource_detail_dynamic page_detail = {
+static struct http_resource_detail_static page_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_STATIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_GET),
+		.content_encoding = "gzip",
+		.content_type = "text/html",
+	},
+	.static_data = page_gz,
+	.static_data_len = sizeof(page_gz),
+};
+
+static struct http_resource_detail_dynamic networks_detail = {
 	.common = {
 		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
-		.bitmask_of_supported_http_methods = BIT(HTTP_GET) | BIT(HTTP_POST),
+		.bitmask_of_supported_http_methods = BIT(HTTP_GET),
 	},
-	.cb = page_handler,
+	.cb = networks_handler,
+};
+
+static struct http_resource_detail_dynamic scan_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_POST),
+	},
+	.cb = scan_handler,
+};
+
+static struct http_resource_detail_dynamic join_detail = {
+	.common = {
+		.type = HTTP_RESOURCE_TYPE_DYNAMIC,
+		.bitmask_of_supported_http_methods = BIT(HTTP_POST),
+	},
+	.cb = join_handler,
 };
 
 HTTPS_SERVICE_DEFINE(provisioning_service, NULL, &https_port, 1, 2, NULL, NULL, NULL, tls_tags,
 		     sizeof(tls_tags));
 HTTP_RESOURCE_DEFINE(provisioning_page, provisioning_service, "/", &page_detail);
+HTTP_RESOURCE_DEFINE(provisioning_networks, provisioning_service, "/networks", &networks_detail);
+HTTP_RESOURCE_DEFINE(provisioning_scan, provisioning_service, "/scan", &scan_detail);
+HTTP_RESOURCE_DEFINE(provisioning_join, provisioning_service, "/join", &join_detail);
+
+static int certificate_add(void)
+{
+	static bool added;
+	int ret;
+
+	if (added) {
+		return 0;
+	}
+	ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PUBLIC_CERTIFICATE, certificate,
+				 sizeof(certificate));
+	if (ret == 0) {
+		ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PRIVATE_KEY, certificate_key,
+					 sizeof(certificate_key));
+	}
+	added = ret == 0;
+	return ret;
+}
 
 /* Browsers try plain HTTP first: port 80 sends them on to the page, whatever the path */
 static int redirect_handler(struct http_client_ctx *client, enum http_transaction_status status,
@@ -250,24 +412,6 @@ static struct http_resource_detail_dynamic redirect_detail = {
 HTTP_SERVICE_DEFINE(redirect_service, NULL, &http_port, 1, 2, NULL, &redirect_detail.common, NULL);
 
 /* --- The access point ----------------------------------------------------- */
-
-static int certificate_add(void)
-{
-	static bool added;
-	int ret;
-
-	if (added) {
-		return 0;
-	}
-	ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PUBLIC_CERTIFICATE, certificate,
-				 sizeof(certificate));
-	if (ret == 0) {
-		ret = tls_credential_add(TLS_TAG, TLS_CREDENTIAL_PRIVATE_KEY, certificate_key,
-					 sizeof(certificate_key));
-	}
-	added = ret == 0;
-	return ret;
-}
 
 static struct net_in_addr address_of(const char *text)
 {
@@ -361,12 +505,13 @@ static void start(struct k_work *work)
 			LOG_ERR("Cannot start the page (%d)", ret);
 		}
 	}
+	wifi_scan();
 
 	active = true;
 	entered = false;
 	LOG_INF("Wi-Fi setup: join %s and open " PAGE_URL, ssid);
-	snprintf(page, sizeof(page), "Wi-Fi setup: join %s and open " PAGE_URL, ssid);
-	ui_show_notice(page, 0);
+	snprintf(answer, sizeof(answer), "Wi-Fi setup: join %s and open " PAGE_URL, ssid);
+	ui_show_notice(answer, 0);
 	k_work_reschedule(&stop_work, TIMEOUT);
 }
 

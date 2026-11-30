@@ -55,8 +55,9 @@ button alias). Hold the button for three seconds: the player becomes an open
 access point named ``zspot-`` and the last four digits of its MAC address,
 and the screen says so. Join it and open ``192.168.4.1``, which leads to
 ``https://192.168.4.1``, past the warning about the certificate, which is the
-player's own; the page takes the name and password of a network, which the
-player stores and connects to, leaving its own network. Without a network entered, the access
+player's own; the page lists the networks around and takes the name and
+password of one, which the player stores and connects to, leaving its own
+network. Without a network entered, the access
 point goes after ten minutes (``CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS``).
 ``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2
 password.

@@ -1,0 +1,425 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Muhammad Waleed Badar
+  SPDX-License-Identifier: GPL-3.0-only
+
+  The Wi-Fi setup page of the player (src/provisioning.c), served compressed
+  from the flash as one file. It asks the player for the networks around
+  (GET /networks, POST /scan) and sends it the one picked (POST /join).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Connects the zspot player to a Wi-Fi network">
+  <title>zspot · Wi-Fi setup</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0f1115;
+      --card: #181b22;
+      --line: #2a2f3a;
+      --text: #e8eaf0;
+      --muted: #8a91a0;
+      --accent: #1db954;
+      --accent-dark: #169c46;
+      --danger: #e5484d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--background);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    header {
+      width: 100%;
+      max-width: 26rem;
+      padding: 2.5rem 1.5rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    header svg {
+      width: 2rem;
+      height: 2rem;
+      flex: none;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 26rem;
+      padding: 0 1.5rem 2rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.5rem;
+    }
+
+    h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    label {
+      display: block;
+      margin: 1rem 0 0.35rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .field {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.7rem 0.85rem;
+      border: 1px solid var(--line);
+      border-radius: 0.6rem;
+      background: var(--background);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      border: 0;
+      border-radius: 0.6rem;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .ghost {
+      padding: 0 0.9rem;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .ghost:hover {
+      color: var(--text);
+    }
+
+    .primary {
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 0.85rem;
+      background: var(--accent);
+      color: #06130a;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .primary:hover {
+      background: var(--accent-dark);
+    }
+
+    .primary:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .networks {
+      margin: 0.5rem 0 0;
+      padding: 0;
+      max-height: 14rem;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 0.6rem;
+      list-style: none;
+    }
+
+    .networks li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.85rem;
+      border-top: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    .networks li:first-child {
+      border-top: 0;
+    }
+
+    .networks li:hover,
+    .networks li.picked {
+      background: #1f2430;
+    }
+
+    .networks .note {
+      color: var(--muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .networks .empty {
+      justify-content: center;
+      color: var(--muted);
+      cursor: default;
+    }
+
+    .scan {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.5rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .scan a {
+      color: var(--muted);
+    }
+
+    .status {
+      margin-top: 1rem;
+      min-height: 1.5rem;
+      font-size: 0.95rem;
+    }
+
+    .status.ok {
+      color: var(--accent);
+    }
+
+    .status.bad {
+      color: var(--danger);
+    }
+
+    footer {
+      margin-top: auto;
+      padding: 1rem;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <svg viewBox="0 0 32 32" fill="none" stroke="#1db954" stroke-width="2.5"
+         stroke-linecap="round" aria-hidden="true">
+      <path d="M4 16h3l3-8 4 16 4-12 3 8 3-4h4"/>
+    </svg>
+    <div>
+      <h1>zspot</h1>
+      <p id="device">Wi-Fi setup</p>
+    </div>
+  </header>
+
+  <main>
+    <form class="card" id="form" method="post" action="/join" autocomplete="off">
+      <h2>Connect the player</h2>
+
+      <label for="ssid">Network</label>
+      <input id="ssid" name="ssid" maxlength="32" required list="found"
+             placeholder="Network name">
+      <datalist id="found"></datalist>
+      <ul class="networks" id="list">
+        <li class="empty">Looking for networks…</li>
+      </ul>
+      <div class="scan">
+        <span id="count"></span>
+        <a href="#" id="rescan">Scan again</a>
+      </div>
+
+      <label for="password">Password</label>
+      <div class="field">
+        <input id="password" name="password" type="password" maxlength="63"
+               placeholder="Leave empty for an open network">
+        <button type="button" class="ghost" id="show">Show</button>
+      </div>
+
+      <button type="submit" class="primary" id="join">Join</button>
+      <p class="status" id="status" role="status"></p>
+    </form>
+  </main>
+
+  <footer>The player leaves this network once it has joined yours.</footer>
+
+  <script>
+    "use strict";
+
+    const SCAN_POLLS = 6;
+    const SCAN_POLL_MS = 2500;
+    const PASSWORD_MIN = 8;
+
+    const ssidInput = document.getElementById("ssid");
+    const passwordInput = document.getElementById("password");
+    const networkList = document.getElementById("list");
+    const suggestions = document.getElementById("found");
+    const countLabel = document.getElementById("count");
+    const statusLine = document.getElementById("status");
+    const joinButton = document.getElementById("join");
+
+    /* Whether each network found is open, by name */
+    let openNetworks = {};
+    let polls = 0;
+
+    function say(text, bad) {
+      statusLine.textContent = text;
+      statusLine.className = bad ? "status bad" : "status ok";
+    }
+
+    function passwordHint() {
+      passwordInput.placeholder = openNetworks[ssidInput.value]
+        ? "Open network: no password"
+        : "Leave empty for an open network";
+    }
+
+    function networkRow(network, data) {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      const note = document.createElement("span");
+
+      name.textContent = network.ssid;
+      note.className = "note";
+      note.textContent = network.saved ? "Stored" : network.open ? "Open" : "Secured";
+      row.append(name, note);
+      if (network.ssid === ssidInput.value) {
+        row.className = "picked";
+      }
+      row.onclick = () => {
+        ssidInput.value = network.ssid;
+        render(data);
+        passwordHint();
+        (network.open ? joinButton : passwordInput).focus();
+      };
+      return row;
+    }
+
+    function render(data) {
+      const networks = data.networks || [];
+
+      if (data.name) {
+        document.getElementById("device").textContent = data.name;
+      }
+      suggestions.replaceChildren();
+      networkList.replaceChildren();
+      openNetworks = {};
+
+      if (networks.length === 0) {
+        const empty = document.createElement("li");
+
+        empty.className = "empty";
+        empty.textContent = polls < SCAN_POLLS ? "Looking for networks…" : "No networks found";
+        networkList.append(empty);
+      }
+      for (const network of networks) {
+        const option = document.createElement("option");
+
+        openNetworks[network.ssid] = network.open;
+        option.value = network.ssid;
+        suggestions.append(option);
+        networkList.append(networkRow(network, data));
+      }
+      countLabel.textContent = networks.length === 0
+        ? ""
+        : `${networks.length} network${networks.length > 1 ? "s" : ""} in range`;
+    }
+
+    /* The list of the player; asked again while it is empty, as a scan takes a moment */
+    function load() {
+      fetch("/networks", { cache: "no-store" })
+        .then((response) => response.json())
+        .then((data) => {
+          render(data);
+          if ((data.networks || []).length === 0 && polls++ < SCAN_POLLS) {
+            setTimeout(load, SCAN_POLL_MS);
+          }
+        })
+        .catch(() => {
+          if (polls++ < SCAN_POLLS) {
+            setTimeout(load, SCAN_POLL_MS);
+          }
+        });
+    }
+
+    function rescan(event) {
+      event.preventDefault();
+      polls = 0;
+      fetch("/scan", { method: "POST" }).then(load, load);
+    }
+
+    function togglePassword() {
+      const hidden = passwordInput.type === "password";
+
+      passwordInput.type = hidden ? "text" : "password";
+      this.textContent = hidden ? "Hide" : "Show";
+    }
+
+    function join(event) {
+      const name = ssidInput.value.trim();
+      const password = passwordInput.value;
+      const body = new URLSearchParams({ ssid: name, password: password, json: "1" });
+
+      event.preventDefault();
+      if (name === "") {
+        say("Enter the name of the network.", true);
+        ssidInput.focus();
+        return;
+      }
+      if (password !== "" && password.length < PASSWORD_MIN) {
+        say(`A Wi-Fi password has at least ${PASSWORD_MIN} characters.`, true);
+        passwordInput.focus();
+        return;
+      }
+
+      joinButton.disabled = true;
+      say(`Joining ${name}…`);
+      fetch("/join", { method: "POST", body: body })
+        .then((response) => {
+          if (response.ok) {
+            say(`The player joins “${name}” now and leaves this network.`);
+          } else {
+            joinButton.disabled = false;
+            say("The player did not take that. Check the name and try again.", true);
+          }
+        })
+        .catch(() => {
+          /* The access point went before the answer arrived: the form was taken */
+          say(`The player has left this network and is joining “${name}”.`);
+        });
+    }
+
+    ssidInput.addEventListener("input", passwordHint);
+    document.getElementById("rescan").addEventListener("click", rescan);
+    document.getElementById("show").addEventListener("click", togglePassword);
+    document.getElementById("form").addEventListener("submit", join);
+    load();
+  </script>
+</body>
+</html>
