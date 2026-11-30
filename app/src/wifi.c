@@ -50,8 +50,13 @@ static int wifi_connect(void)
 	}
 
 	if (wifi_credentials_is_empty()) {
-		LOG_WRN("No Wi-Fi credentials stored. Hold the Wi-Fi symbol on the screen for "
-			"one second to add them");
+		if (IS_ENABLED(CONFIG_ZSPOT_PROVISIONING)) {
+			LOG_WRN("No Wi-Fi credentials stored. Hold the Wi-Fi symbol on the screen "
+				"for one second, or the button for three, to add them");
+		} else {
+			LOG_WRN("No Wi-Fi credentials stored. Hold the Wi-Fi symbol on the screen "
+				"for one second to add them");
+		}
 		return -ENOENT;
 	}
 

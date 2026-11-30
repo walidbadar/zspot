@@ -8,7 +8,17 @@
 / {
 	aliases {
 		zspot-backlight = &{/lcd_backlight_en};
+		zspot-button = &button_held;
 		zspot-i2s = &i2s0;
+	};
+
+	/* The BOOT button held for three seconds: the Wi-Fi setup (src/provisioning.c) */
+	button_held: button_held {
+		compatible = "zephyr,input-longpress";
+		input = <&keys>;
+		input-codes = <INPUT_KEY_0>;
+		long-codes = <INPUT_KEY_WLAN>;
+		long-delay-ms = <3000>;
 	};
 };
 

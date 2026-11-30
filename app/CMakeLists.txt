@@ -22,8 +22,9 @@ target_sources(app PRIVATE
 
 target_sources_ifdef(CONFIG_WIFI_CREDENTIALS_CONNECT_STORED app PRIVATE src/wifi.c)
 target_sources_ifdef(CONFIG_SNTP                            app PRIVATE src/clock.c)
-target_sources_ifdef(CONFIG_ZSPOT_WATCHDOG                  app PRIVATE src/watchdog.c)
 target_sources_ifdef(CONFIG_ZSPOT_CREDENTIALS_STORED        app PRIVATE src/credentials.c)
+target_sources_ifdef(CONFIG_ZSPOT_PROVISIONING              app PRIVATE src/provisioning.c)
+target_sources_ifdef(CONFIG_ZSPOT_WATCHDOG                  app PRIVATE src/watchdog.c)
 target_sources_ifdef(CONFIG_SETTINGS                        app PRIVATE src/track.c)
 target_sources_ifdef(CONFIG_ZSPOT_PCM_TAP                   app PRIVATE src/pcm_tap.c)
 target_sources_ifdef(CONFIG_ZSPOT_BATTERY                   app PRIVATE src/battery.c)
@@ -34,6 +35,13 @@ target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
   src/library.c
   src/lyrics.c
 )
+
+# The HTTP service of the Wi-Fi setup keeps its resources in a section of its own
+if(CONFIG_ZSPOT_PROVISIONING)
+  zephyr_linker_sources(SECTIONS src/provisioning.ld)
+  zephyr_linker_section(NAME http_resource_desc_provisioning_service
+    KVMA RAM_REGION GROUP RODATA_REGION)
+endif()
 
 # --- TLS ------------------------------------------------------------------
 

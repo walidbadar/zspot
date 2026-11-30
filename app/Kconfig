@@ -163,6 +163,46 @@ config ZSPOT_PCM_TAP_PORT
 	default 5000
 	depends on ZSPOT_PCM_TAP
 
+config ZSPOT_PROVISIONING
+	bool "Wi-Fi setup over an access point of the player"
+	default y
+	depends on WIFI_CREDENTIALS && WIFI_USAGE_MODE_STA_AP && $(dt_alias_enabled,zspot-button)
+	select HTTP_SERVER
+	select NET_DHCPV4_SERVER
+	help
+	  Holding the button behind the devicetree alias zspot-button for
+	  three seconds turns the player into an access point, zspot-<the end
+	  of its MAC address>, with a page at http://192.168.4.1 that takes the
+	  name and password of a network. The player stores them, leaves the
+	  access point and connects.
+
+if ZSPOT_PROVISIONING
+
+config ZSPOT_PROVISIONING_PASSWORD
+	string "Password of the access point"
+	default ""
+	help
+	  Empty for an open network; eight characters or more for WPA2.
+
+config ZSPOT_PROVISIONING_TIMEOUT_SECONDS
+	int "Seconds the access point stays without a network entered"
+	default 600
+	range 60 3600
+
+# The request of a phone's browser is longer than the default buffer
+configdefault HTTP_SERVER_CLIENT_BUFFER_SIZE
+	default 1024
+
+# Browsers speak HTTP/1.1 to a plain-HTTP page
+configdefault HTTP_SERVER_VERSION_2
+	default n
+
+# The access point has an address beside the station's
+configdefault NET_IF_MAX_IPV4_COUNT
+	default 2
+
+endif # ZSPOT_PROVISIONING
+
 config ZSPOT_UI
 	bool "Now Playing screen (LVGL)"
 	depends on LVGL && LV_Z_RUN_LVGL_ON_WORKQUEUE && LV_USE_TJPGD

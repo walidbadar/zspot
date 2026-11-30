@@ -95,6 +95,12 @@ The player needs IPv4 networking, an I2S device behind the devicetree alias
 :doc:`getting_started`. The ``native_sim`` target shows the minimum set of
 overlays and options for a new board.
 
+A button behind the optional alias ``zspot-button`` enters the Wi-Fi setup
+over the player's own access point when held for three seconds. The alias
+names a ``zephyr,input-longpress`` node over the board's button, with
+``long-delay-ms`` of 3000 and ``INPUT_KEY_WLAN`` as its long code; the
+board's overlay does this with the BOOT button.
+
 A codec that has to be set up over I2C or SPI (one with a Zephyr audio codec
 driver) goes behind the optional alias ``zspot-codec``, with
 ``CONFIG_AUDIO_CODEC=y``. The sink configures it for the I2S format, with the

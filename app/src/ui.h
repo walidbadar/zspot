@@ -108,6 +108,13 @@ int ui_init(const struct ui_ops *ops);
 /** Shows a status message instead of a track, e.g. while nothing is playing. */
 void ui_show_message(const char *headline, const char *detail);
 
+/**
+ * Shows a notice in a bar over whatever is on the screen, waking it, until
+ * ui_hide_notice() or for @p timeout_ms (0: until hidden).
+ */
+void ui_show_notice(const char *text, uint32_t timeout_ms);
+void ui_hide_notice(void);
+
 /** Shows a track; the cover behind @p image_url (may be NULL) loads in the background. */
 void ui_show_track(const char *title, const char *artist, const char *image_url,
 		   uint32_t duration_ms);
@@ -166,6 +173,14 @@ void ui_list_add(enum ui_list list, uint32_t generation, const char *title, cons
 #else
 
 static inline void ui_show_message(const char *headline, const char *detail)
+{
+}
+
+static inline void ui_show_notice(const char *text, uint32_t timeout_ms)
+{
+}
+
+static inline void ui_hide_notice(void)
 {
 }
 

@@ -49,6 +49,17 @@ Wi-Fi credentials are stored on the device. Once it is connected, select it
 in the Spotify app; the layout adapts to the resolution and orientation of
 the display.
 
+The network can also be entered from a phone, which is the way for a player
+without a screen (``CONFIG_ZSPOT_PROVISIONING``, on where the board has the
+button alias). Hold the button for three seconds: the player becomes an open
+access point named ``zspot-`` and the last four digits of its MAC address,
+and the screen says so. Join it and open ``http://192.168.4.1``; the page
+takes the name and password of a network, which the player stores and
+connects to, leaving its own network. Without a network entered, the access
+point goes after ten minutes (``CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS``).
+``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2
+password.
+
 The device remembers the account that picked it and signs in on its own after
 a restart, so it only has to be picked once
 (``CONFIG_ZSPOT_CREDENTIALS_STORED``). When Spotify no longer accepts the
@@ -231,6 +242,10 @@ Application options
        (on by default where the settings subsystem is enabled)
    * - ``ZSPOT_PCM_TAP`` / ``ZSPOT_PCM_TAP_PORT``
      - Copy of the audio over TCP
+   * - ``ZSPOT_PROVISIONING``, ``ZSPOT_PROVISIONING_PASSWORD``,
+       ``ZSPOT_PROVISIONING_TIMEOUT_SECONDS``
+     - Wi-Fi setup over an access point of the player, entered by holding
+       the button for three seconds (on where the board has the alias)
    * - ``ZSPOT_SCREEN_TIMEOUT_SECONDS``
      - Idle time before the screen turns off (0: never)
    * - ``ZSPOT_WATCHDOG_TIMEOUT_SECONDS``

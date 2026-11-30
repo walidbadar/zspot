@@ -187,6 +187,7 @@ static void compute_layout(void)
 
 enum ui_msg_type {
 	UI_MSG_MESSAGE,
+	UI_MSG_NOTICE,
 	UI_MSG_TRACK,
 	UI_MSG_PAUSED,
 	UI_MSG_VOLUME,
@@ -206,6 +207,10 @@ struct ui_msg {
 			char headline[64];
 			char detail[96];
 		} message;
+		struct {
+			char text[UI_TEXT_MAX];
+			uint32_t timeout_ms;
+		} notice;
 		struct {
 			char title[UI_TEXT_MAX];
 			char artist[UI_TEXT_MAX];
@@ -360,6 +365,13 @@ static int watchdog_channel = -1;
 /* Screen timeout: covers the screen while it is off and takes the waking touch */
 static lv_obj_t *wake_overlay;
 static bool screen_off;
+static void screen_wake(void);
+
+/* A notice over whatever the screen shows, e.g. the Wi-Fi setup */
+static lv_obj_t *notice_bar;
+static lv_obj_t *notice_label;
+static lv_timer_t *notice_timer;
+static void notice_show(const char *text, uint32_t timeout_ms);
 
 static lv_obj_t *main_screen;
 static lv_obj_t *network_icon;
@@ -768,6 +780,9 @@ static void apply(const struct ui_msg *msg)
 		set_controls_enabled(false);
 		drop_cover();
 		break;
+	case UI_MSG_NOTICE:
+		notice_show(msg->notice.text, msg->notice.timeout_ms);
+		break;
 	case UI_MSG_TRACK:
 		track_shown = true;
 		strcpy(track_title, msg->track.title);
@@ -913,6 +928,57 @@ static void on_wake_event(lv_event_t *e)
 		/* The touch that woke the screen ends here, below nothing saw it */
 		lv_obj_set_hidden(wake_overlay, true);
 	}
+}
+
+static void on_notice_timeout(lv_timer_t *timer)
+{
+	ARG_UNUSED(timer);
+
+	lv_obj_set_hidden(notice_bar, true);
+	notice_timer = NULL;
+}
+
+/* Over the top layer, so that it shows on any screen; an empty text hides it */
+static void notice_show(const char *text, uint32_t timeout_ms)
+{
+	if (notice_timer != NULL) {
+		lv_timer_delete(notice_timer);
+		notice_timer = NULL;
+	}
+	if (text[0] == '\0') {
+		lv_obj_set_hidden(notice_bar, true);
+		return;
+	}
+	lv_label_set_text(notice_label, text);
+	lv_obj_set_hidden(notice_bar, false);
+	if (timeout_ms > 0) {
+		notice_timer = lv_timer_create(on_notice_timeout, timeout_ms, NULL);
+		lv_timer_set_repeat_count(notice_timer, 1);
+	}
+	/* Seen even when the screen had gone to sleep */
+	if (screen_off) {
+		screen_wake();
+	}
+	lv_display_trigger_activity(NULL);
+}
+
+static void create_notice_bar(void)
+{
+	notice_bar = lv_obj_create(lv_layer_top());
+	lv_obj_remove_style_all(notice_bar);
+	lv_obj_set_size(notice_bar, LV_PCT(100), LV_SIZE_CONTENT);
+	lv_obj_align(notice_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
+	lv_obj_set_style_bg_color(notice_bar, COLOR_ACCENT, 0);
+	lv_obj_set_style_bg_opa(notice_bar, LV_OPA_COVER, 0);
+	lv_obj_set_style_pad_all(notice_bar, 10, 0);
+	lv_obj_set_hidden(notice_bar, true);
+
+	notice_label = lv_label_create(notice_bar);
+	lv_obj_set_width(notice_label, LV_PCT(100));
+	lv_label_set_long_mode(notice_label, LV_LABEL_LONG_WRAP);
+	lv_obj_set_style_text_font(notice_label, font_text, 0);
+	lv_obj_set_style_text_color(notice_label, COLOR_BG, 0);
+	lv_obj_set_style_text_align(notice_label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
 static void create_wake_overlay(void)
@@ -1494,6 +1560,7 @@ static void create_screen(void)
 	create_list_screen();
 	create_entry_screen();
 	create_wake_overlay();
+	create_notice_bar();
 
 	watchdog_channel = watchdog_watch("UI thread");
 	lv_timer_create(on_tick, TICK_MS, NULL);
@@ -1548,6 +1615,19 @@ void ui_show_message(const char *headline, const char *detail)
 	copy_text(msg.message.headline, sizeof(msg.message.headline), headline);
 	copy_text(msg.message.detail, sizeof(msg.message.detail), detail);
 	post(&msg);
+}
+
+void ui_show_notice(const char *text, uint32_t timeout_ms)
+{
+	struct ui_msg msg = {.type = UI_MSG_NOTICE, .notice.timeout_ms = timeout_ms};
+
+	copy_text(msg.notice.text, sizeof(msg.notice.text), text);
+	post(&msg);
+}
+
+void ui_hide_notice(void)
+{
+	ui_show_notice("", 0);
 }
 
 void ui_show_track(const char *title, const char *artist, const char *image_url,
