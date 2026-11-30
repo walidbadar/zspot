@@ -54,3 +54,27 @@ credentials remains the one above. When Zephyr gains the features, the signed
 image and its key are the part that stays the same; what is added is the
 bootloader that enables them and, for flash encryption, an image that writes
 the flash in the blocks the encryption needs.
+
+Fuzzing
+*******
+
+The parsers that read what comes over the network have fuzz targets under
+``tests/fuzz``: the JSON scanner of the Web API answers, the lyrics lines,
+the form of the Wi-Fi setup page and the URL decoding of the zeroconf
+hand-over. Each target takes one input, checks what must hold of the result,
+such as that nothing points outside the buffer, and comes with seeds to start
+from. ``tests/fuzz/fuzz.c`` runs them in one of two ways:
+
+- As a Twister test with any toolchain, which runs the seeds and then twenty
+  thousand mutations of them: bits and bytes changed, pieces cut, doubled,
+  inserted or taken from another seed. This runs with the other tests, in
+  the CI as well.
+- With clang (``ZEPHYR_TOOLCHAIN_VARIANT=llvm``) as a libFuzzer target with
+  the address sanitizer, which explores the input guided by coverage, for as
+  long as it is left running:
+
+  .. code-block:: sh
+
+     west build -p -b native_sim/native/64 zspot/tests/fuzz/json_scan -- \
+         -DCONFIG_ZTEST=n -DCONFIG_ARCH_POSIX_LIBFUZZER=y -DCONFIG_ASAN=y
+     build/zephyr/zephyr.exe corpus/

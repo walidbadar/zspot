@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Muhammad Waleed Badar
+# SPDX-License-Identifier: GPL-3.0-only
+
+tests:
+  fuzz.zspot.json_scan:
+    tags:
+      - zspot
+      - fuzz
+    platform_allow:
+      - native_sim
+      - native_sim/native/64
+    integration_platforms:
+      - native_sim/native/64
+  # The libFuzzer target, with clang: ZEPHYR_TOOLCHAIN_VARIANT=llvm
+  fuzz.zspot.json_scan.libfuzzer:
+    tags:
+      - zspot
+      - fuzz
+    build_only: true
+    toolchain_allow: llvm
+    platform_allow:
+      - native_sim/native/64
+    extra_configs:
+      - CONFIG_ZTEST=n
+      - CONFIG_ARCH_POSIX_LIBFUZZER=y
+      - CONFIG_ASAN=y

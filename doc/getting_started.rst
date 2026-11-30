@@ -70,7 +70,8 @@ Repository layout
      - Web API authorisation, zeroconf hand-over emulator, ``native_sim``
        LAN bridge
    * - ``tests/``
-     - Twister test suites
+     - Twister test suites; ``tests/fuzz/`` the fuzz targets of the parsers
+       (:doc:`security`)
    * - ``doc/``
      - This documentation
 
