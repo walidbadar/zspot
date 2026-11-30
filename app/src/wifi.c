@@ -39,17 +39,16 @@ static struct scan_entry scan_entries[UI_LIST_MAX];
 static int scan_count;
 static uint32_t scan_generation;
 
-static int wifi_connect(void)
+/* The attempt is repeated every few seconds: a failure is logged when it changes */
+static void report_connect(int ret)
 {
-	struct net_if *iface = net_if_get_wifi_sta();
-	int ret;
+	static int last_failure;
 
-	if (iface == NULL) {
+	if (ret == 0) {
+		LOG_INF("Connecting to WLAN");
+	} else if (ret == -ENODEV) {
 		LOG_ERR("No Wi-Fi STA interface");
-		return -ENODEV;
-	}
-
-	if (wifi_credentials_is_empty()) {
+	} else if (ret == -ENOENT && ret != last_failure) {
 		if (IS_ENABLED(CONFIG_ZSPOT_PROVISIONING)) {
 			LOG_WRN("No Wi-Fi credentials stored. Hold the Wi-Fi symbol on the screen "
 				"for one second, or the button for three, to add them");
@@ -57,17 +56,26 @@ static int wifi_connect(void)
 			LOG_WRN("No Wi-Fi credentials stored. Hold the Wi-Fi symbol on the screen "
 				"for one second to add them");
 		}
-		return -ENOENT;
-	}
-
-	ret = net_mgmt(NET_REQUEST_WIFI_CONNECT_STORED, iface, NULL, 0);
-	if (ret != 0) {
+	} else if (ret != last_failure) {
 		LOG_ERR("Connect stored failed: %d", ret);
-		return ret;
 	}
+	last_failure = ret;
+}
 
-	LOG_INF("Connecting to WLAN");
-	return 0;
+static int wifi_connect(void)
+{
+	struct net_if *iface = net_if_get_wifi_sta();
+	int ret;
+
+	if (iface == NULL) {
+		ret = -ENODEV;
+	} else if (wifi_credentials_is_empty()) {
+		ret = -ENOENT;
+	} else {
+		ret = net_mgmt(NET_REQUEST_WIFI_CONNECT_STORED, iface, NULL, 0);
+	}
+	report_connect(ret);
+	return ret;
 }
 
 static void reconnect_handler(struct k_work *work)

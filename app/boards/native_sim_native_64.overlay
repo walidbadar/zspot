@@ -4,13 +4,57 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
 /*
  * The audio goes out through the I2S driver of the board, to the host's
- * ALSA device (see native_sim_native_64.conf).
+ * ALSA device (see native_sim_native_64.conf). The Wi-Fi is two simulated
+ * radios, and the button of the Wi-Fi setup is the left Control key of the
+ * keyboard, in the display window, on the emulated GPIO.
  */
 / {
 	aliases {
+		zspot-button = &button_held;
 		zspot-i2s = &i2s_tx0;
+	};
+
+	wifi_hwsim_0: wifi_hwsim@202 {
+		compatible = "zephyr,wifi-hwsim";
+		reg = <0x202 1>;
+		radio-index = <0>;
+		status = "okay";
+	};
+
+	wifi_hwsim_1: wifi_hwsim@203 {
+		compatible = "zephyr,wifi-hwsim";
+		reg = <0x203 1>;
+		radio-index = <1>;
+		status = "okay";
+	};
+
+	keys: keys {
+		compatible = "gpio-keys";
+		button: button {
+			gpios = <&gpio0 1 GPIO_ACTIVE_HIGH>;
+			zephyr,code = <INPUT_KEY_0>;
+		};
+	};
+
+	button_held: button_held {
+		compatible = "zephyr,input-longpress";
+		input = <&keys>;
+		input-codes = <INPUT_KEY_0>;
+		long-codes = <INPUT_KEY_WLAN>;
+		long-delay-ms = <3000>;
+	};
+};
+
+/* Pin 1 follows the left Control key (USB HID scancode 224); pin 0 is the LED's */
+&gpio0 {
+	sdl_gpio {
+		compatible = "zephyr,gpio-emul-sdl";
+		scancodes = <0 224>;
 	};
 };
 

@@ -177,10 +177,22 @@ once the player has ended, also by Ctrl+C or when it is killed:
 ``sudo`` asks for the password. The net-tools are taken from
 ``tools/net-tools`` next to the Zephyr tree, or from ``ZEPHYR_NET_TOOLS``.
 
-The simulator has no settings storage, so it does not remember the account
-and waits to be picked in the Spotify app at every start. To skip that, build
-once with ``-DCONFIG_LOG=y``, copy the reusable credentials that the log
-prints after signing in, and set ``CONFIG_ZSPOT_CREDENTIALS_JSON`` to them.
+The settings, with the account and the Wi-Fi networks, are in ``flash.bin``
+in the build directory, the flash simulator's file; ``--flash_erase`` on the
+command line of the player starts over.
+
+The Wi-Fi is two simulated radios without a supplicant: the simulator cannot
+join a network and reaches the internet over ``zeth``, but the Wi-Fi setup
+over the access point runs. The button is the left Control key, held for
+three seconds in the display window; the page is then reached from the host
+over ``zeth``, the server listening on every interface:
+
+.. code-block:: sh
+
+   curl http://192.0.2.1/
+   curl -d 'ssid=Home&password=pass+word' http://192.0.2.1/
+
+A build with ``-DCONFIG_LOG=y`` logs the steps and the network stored.
 
 The Spotify app finds devices through mDNS on its own network. To make the
 simulator visible there:
