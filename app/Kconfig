@@ -203,7 +203,7 @@ configdefault HTTP_SERVER_NUM_SERVICES
 
 # The TLS handshake with the phone runs on the server's thread
 configdefault HTTP_SERVER_STACK_SIZE
-	default 8192
+	default 6144
 
 # Browsers speak HTTP/1.1 to a plain-HTTP page
 configdefault HTTP_SERVER_VERSION_2
