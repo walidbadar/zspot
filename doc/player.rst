@@ -49,18 +49,35 @@ Wi-Fi credentials are stored on the device. Once it is connected, select it
 in the Spotify app; the layout adapts to the resolution and orientation of
 the display.
 
+Wi-Fi setup from a phone
+========================
+
 The network can also be entered from a phone, which is the way for a player
 without a screen (``CONFIG_ZSPOT_PROVISIONING``, on where the board has the
-button alias). Hold the button for three seconds: the player becomes an open
-access point named ``zspot-`` and the last four digits of its MAC address,
-and the screen says so. Join it and open ``192.168.4.1``, which leads to
-``https://192.168.4.1``, past the warning about the certificate, which is the
-player's own; the page lists the networks around and takes the name and
-password of one, which the player stores and connects to, leaving its own
-network. Without a network entered, the access
-point goes after ten minutes (``CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS``).
-``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2
-password.
+button alias ``zspot-button``, see :doc:`hardware`):
+
+1. Hold the button for three seconds. The player becomes an open access point
+   named ``zspot-`` and the last four digits of its MAC address, and a notice
+   on the screen, where there is one, says so.
+2. Join that network with the phone and open ``192.168.4.1``. The browser is
+   sent on to ``https://192.168.4.1`` and warns about the certificate, which
+   is the player's own: go on.
+3. The page lists the networks around the player, with the stored ones
+   marked. Pick one or type its name, type the password, and join.
+
+.. figure:: images/wifi-setup.png
+   :alt: The Wi-Fi setup page on a phone: the networks around the player, a
+         password field and the Join button
+   :width: 320
+   :align: center
+
+   The Wi-Fi setup page, with demo data.
+
+The player stores the network, leaves its own and connects. Without a network
+entered, the access point goes after ten minutes
+(``CONFIG_ZSPOT_PROVISIONING_TIMEOUT_SECONDS``).
+``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2 password
+instead of leaving it open.
 
 The device remembers the account that picked it and signs in on its own after
 a restart, so it only has to be picked once
