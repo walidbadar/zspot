@@ -7,7 +7,7 @@ menu "zspot player"
 
 choice ZSPOT_AUDIO_QUALITY
 	prompt "Stream quality"
-	default ZSPOT_AUDIO_QUALITY_160
+	default ZSPOT_AUDIO_QUALITY_320
 	help
 	  Bit rate of the Ogg Vorbis stream that is asked for. A track that
 	  does not come in it is played at 96 kbit/s. More takes more of the
