@@ -7,7 +7,8 @@
 /*
  * "Your Library" and the search: lists the user's Liked Songs and playlists
  * through the Spotify Web API, the tracks of the one that is picked, or the
- * songs that match a search, and starts playback of a track on this device. The listings are shown with
+ * songs, artists, albums and playlists that match a search, and starts
+ * playback on this device. The listings are shown with
  * ui_list_reset() / ui_list_add(); the functions below are the matching
  * struct ui_ops hooks and only queue work for the thread of the Web API.
  */
@@ -33,10 +34,13 @@ void library_back(void);
  */
 void library_select(int index);
 
-/** Searches for songs and lists the hits (UI_LIST_SEARCH). */
+/** Searches for songs, artists, albums and playlists and lists the hits (UI_LIST_SEARCH). */
 void library_search(const char *query);
 
-/** Plays the hit @p index of the last search, followed by the hits after it. */
+/**
+ * Plays the hit @p index of the last search: a song followed by the songs
+ * after it, or the artist, album or playlist as a whole.
+ */
 void library_search_select(int index);
 
 #endif /* ZSPOT_SAMPLE_LIBRARY_H_ */

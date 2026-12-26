@@ -34,7 +34,7 @@ Using it
        are listed first; hold one for 1 second to forget it. The symbol is
        red while the network or the Spotify connection is down.
    * - Search bar
-     - Search for a song or artist and play a hit
+     - Search for songs, artists, albums and playlists and play a hit
    * - List button
      - Your Library: Liked Songs and playlists
    * - Microphone button
@@ -170,7 +170,9 @@ nowhere to keep them and needs the option at every build.
    A build made with ``CONFIG_ZSPOT_WEB_CREDENTIALS_BUILT_IN`` holds them as
    plain text: do not share its firmware file or its build directory.
 
-Search covers songs only; podcasts and episodes are not searched.
+Search lists songs, artists, albums and playlists, in that order. A song is
+played followed by the songs listed after it; an artist, album or playlist is
+played as a whole. Podcasts and episodes are not searched.
 
 native_sim
 **********

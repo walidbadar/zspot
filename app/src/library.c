@@ -32,9 +32,15 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 #define BODY_MAX     2048
 #define TOP_HEADING  "Your Library"
 
-/* Hits asked for; Spotify caps the number per request */
-#define SEARCH_LIMIT 20
+/* Hits asked for of each kind; Spotify caps the number per request */
+#define SEARCH_LIMIT 10
+/* Rows of the search results given to each kind: UI_LIST_MAX in all */
+#define SONG_ROWS     10
+#define ARTIST_ROWS   4
+#define ALBUM_ROWS    8
+#define PLAYLIST_ROWS 8
 #define QUERY_MAX    68
+#define BULLET       "\xE2\x80\xA2"
 
 enum request_type {
 	REQUEST_OPEN,
@@ -69,9 +75,11 @@ struct model {
 	int track_count;
 	bool tracks_shown;
 
-	/* Hits of the last search */
+	/* Hits of the last search: the songs first, then what is played as a whole */
 	char search_uris[UI_LIST_MAX][48];
 	int search_count;
+	char context_uris[UI_LIST_MAX][48];
+	int context_count;
 };
 
 static void library_handler(struct k_work *work);
@@ -313,6 +321,15 @@ static void play_track(bool search_hit, int index)
 	lvgl_unlock();
 }
 
+/* Starts playback of an artist, album or playlist on this device. */
+static void play_context(const char *uri)
+{
+	char body[96];
+
+	snprintf(body, sizeof(body), "{\"context_uri\":\"%s\"}", uri);
+	(void)webapi_start_playback(body);
+}
+
 /* Appends @p text to @p url, percent-encoded. */
 static void append_encoded(char *url, size_t size, const char *text)
 {
@@ -328,19 +345,129 @@ static void append_encoded(char *url, size_t size, const char *text)
 	url[len] = '\0';
 }
 
-/* Lists the songs that match @p query. */
+/*
+ * Adds an artist, album or playlist to the search results. @p by is who it
+ * is by, or empty.
+ */
+static void add_context(const char *item, const char *label, const char *by)
+{
+	char name[96];
+	char subtitle[96];
+	char *uri = model->context_uris[model->context_count];
+	size_t uri_size = sizeof(model->context_uris[0]);
+	bool has_uri;
+	bool has_name;
+
+	/* Hits that are not available come as null. */
+	has_uri = json_string(json_member(item, "uri"), uri, uri_size);
+	has_name = json_string(json_member(item, "name"), name, sizeof(name));
+	if (!has_uri || !has_name) {
+		return;
+	}
+
+	if (by[0] != '\0') {
+		snprintf(subtitle, sizeof(subtitle), "%s " BULLET " %s", label, by);
+	} else {
+		snprintf(subtitle, sizeof(subtitle), "%s", label);
+	}
+
+	ui_list_add(UI_LIST_SEARCH, generation, name, subtitle, 0);
+	model->context_count++;
+}
+
+static void list_songs(const char *response)
+{
+	const char *tracks = json_member(response, "tracks");
+	const char *track = json_first(json_member(tracks, "items"));
+	const char *first_artist;
+	char title[96];
+	char artist[80];
+	char subtitle[96];
+	char *uri;
+	size_t uri_size = sizeof(model->search_uris[0]);
+	uint32_t duration_ms;
+	bool has_uri;
+	bool has_title;
+
+	while (track != NULL && model->search_count < SONG_ROWS) {
+		uri = model->search_uris[model->search_count];
+		has_uri = json_string(json_member(track, "uri"), uri, uri_size);
+		has_title = json_string(json_member(track, "name"), title, sizeof(title));
+
+		if (has_uri && has_title) {
+			first_artist = json_first(json_member(track, "artists"));
+			json_string(json_member(first_artist, "name"), artist, sizeof(artist));
+			if (artist[0] != '\0') {
+				snprintf(subtitle, sizeof(subtitle), "Song " BULLET " %s", artist);
+			} else {
+				snprintf(subtitle, sizeof(subtitle), "Song");
+			}
+
+			duration_ms = json_uint(json_member(track, "duration_ms"), 0);
+			ui_list_add(UI_LIST_SEARCH, generation, title, subtitle, duration_ms);
+			model->search_count++;
+		}
+		track = json_next(track);
+	}
+}
+
+static void list_artists(const char *response)
+{
+	const char *artists = json_member(response, "artists");
+	const char *artist = json_first(json_member(artists, "items"));
+	int last = model->context_count + ARTIST_ROWS;
+
+	while (artist != NULL && model->context_count < last) {
+		add_context(artist, "Artist", "");
+		artist = json_next(artist);
+	}
+}
+
+static void list_albums(const char *response)
+{
+	const char *albums = json_member(response, "albums");
+	const char *album = json_first(json_member(albums, "items"));
+	const char *first_artist;
+	char artist[64];
+	int last = model->context_count + ALBUM_ROWS;
+
+	while (album != NULL && model->context_count < last) {
+		first_artist = json_first(json_member(album, "artists"));
+		json_string(json_member(first_artist, "name"), artist, sizeof(artist));
+		add_context(album, "Album", artist);
+		album = json_next(album);
+	}
+}
+
+static void list_playlists(const char *response)
+{
+	const char *playlists = json_member(response, "playlists");
+	const char *playlist = json_first(json_member(playlists, "items"));
+	const char *owner;
+	char owner_name[64];
+	int last = model->context_count + PLAYLIST_ROWS;
+
+	while (playlist != NULL && model->context_count < last) {
+		owner = json_member(playlist, "owner");
+		json_string(json_member(owner, "display_name"), owner_name, sizeof(owner_name));
+		add_context(playlist, "Playlist", owner_name);
+		playlist = json_next(playlist);
+	}
+}
+
+/* Lists the songs, artists, albums and playlists that match @p query. */
 static void search(const char *query)
 {
 	/* Fewer when Spotify turns the first number down as too many */
-	static const int limits[] = {SEARCH_LIMIT, 10};
+	static const int limits[] = {SEARCH_LIMIT, 5};
 	char url[360];
 	char error[72];
-	char title[96];
-	char artist[96];
 	char *response = NULL;
 	int status;
+	int hits;
 
 	model->search_count = 0;
+	model->context_count = 0;
 	ui_list_reset(UI_LIST_SEARCH, ++generation, query, false, "Searching...");
 
 	for (size_t i = 0; response == NULL && i < ARRAY_SIZE(limits); i++) {
@@ -348,7 +475,9 @@ static void search(const char *query)
 		 * No "market=from_token" here: for the search that needs a scope
 		 * the authorisation does not ask for (HTTP 403).
 		 */
-		snprintf(url, sizeof(url), API "/search?type=track&limit=%d&q=", limits[i]);
+		snprintf(url, sizeof(url),
+			 API "/search?type=track%%2Cartist%%2Calbum%%2Cplaylist&limit=%d&q=",
+			 limits[i]);
 		append_encoded(url, sizeof(url), query);
 		response = request("GET", url, NULL, error, sizeof(error), &status);
 		if (status != 400) {
@@ -361,30 +490,22 @@ static void search(const char *query)
 	}
 
 	ui_list_reset(UI_LIST_SEARCH, ++generation, query, false, NULL);
-	for (const char *track = json_first(json_member(json_member(response, "tracks"), "items"));
-	     track != NULL && model->search_count < UI_LIST_MAX; track = json_next(track)) {
-		if (!json_string(json_member(track, "uri"), model->search_uris[model->search_count],
-				 sizeof(model->search_uris[0])) ||
-		    !json_string(json_member(track, "name"), title, sizeof(title))) {
-			continue;
-		}
-		json_string(json_member(json_first(json_member(track, "artists")), "name"), artist,
-			    sizeof(artist));
-
-		ui_list_add(UI_LIST_SEARCH, generation, title, artist,
-			    json_uint(json_member(track, "duration_ms"), 0));
-		model->search_count++;
-	}
+	list_songs(response);
+	list_artists(response);
+	list_albums(response);
+	list_playlists(response);
 	response_free(response);
 
-	if (model->search_count == 0) {
-		ui_list_reset(UI_LIST_SEARCH, ++generation, query, false, "No songs found");
+	hits = model->search_count + model->context_count;
+	if (hits == 0) {
+		ui_list_reset(UI_LIST_SEARCH, ++generation, query, false, "Nothing found");
 	}
 }
 
 static void library_handler(struct k_work *work)
 {
 	struct request req;
+	int context;
 
 	ARG_UNUSED(work);
 
@@ -413,8 +534,11 @@ static void library_handler(struct k_work *work)
 			search(req.query);
 			break;
 		case REQUEST_SEARCH_SELECT:
+			context = req.index - model->search_count;
 			if (req.index >= 0 && req.index < model->search_count) {
 				play_track(true, req.index);
+			} else if (context >= 0 && context < model->context_count) {
+				play_context(model->context_uris[context]);
 			}
 			break;
 		}
