@@ -51,8 +51,8 @@
     }
 
     header svg {
-      width: 2rem;
-      height: 2rem;
+      width: 2.5rem;
+      height: 2.5rem;
       flex: none;
     }
 
@@ -230,9 +230,28 @@
 </head>
 <body>
   <header>
-    <svg viewBox="0 0 32 32" fill="none" stroke="#1db954" stroke-width="2.5"
-         stroke-linecap="round" aria-hidden="true">
-      <path d="M4 16h3l3-8 4 16 4-12 3 8 3-4h4"/>
+    <!-- The logo of zspot (doc/images/zspot-logo.svg): a "z" and a spot above a piano keyboard -->
+    <svg viewBox="0 0 256 256" aria-hidden="true">
+      <defs>
+        <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ff8a3d"/>
+          <stop offset="1" stop-color="#f0386b"/>
+        </linearGradient>
+        <clipPath id="keys">
+          <rect x="40" y="176" width="176" height="52" rx="9"/>
+        </clipPath>
+      </defs>
+      <rect width="256" height="256" rx="56" fill="url(#tile)"/>
+      <path d="M78 56H178L78 140H126" fill="none" stroke="#fff" stroke-width="26"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="172" cy="140" r="15" fill="#fff"/>
+      <g clip-path="url(#keys)">
+        <rect x="40" y="176" width="176" height="52" fill="#fff"/>
+        <path d="M65.14 176V228M90.29 176V228M115.43 176V228M140.57 176V228M165.71 176V228M190.86 176V228"
+              stroke="#3b1027" stroke-width="2.5"/>
+        <path d="M58.14 176h14v31h-14zM83.29 176h14v31h-14zM133.57 176h14v31h-14zM158.71 176h14v31h-14zM183.86 176h14v31h-14z"
+              fill="#3b1027"/>
+      </g>
     </svg>
     <div>
       <h1>zspot</h1>
