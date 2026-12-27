@@ -5,19 +5,6 @@
 Hardware
 ########
 
-VIEWE UEDX32480035E-WB-A
-************************
-
-- ESP32-S3 with 16 MB flash and 8 MB octal PSRAM
-- 3.5" 480x320 ST7796S display with CHSC6X touch controller, used in
-  landscape
-- Backlight enable on GPIO13, exposed to the player as ``zspot-backlight``
-- No audio DAC: an external I2S DAC is required
-
-The board's overlays are ``app/boards/uedx32480035e_wb_a_esp32s3_procpu.overlay``
-(display and touch orientation, backlight) and
-``app/socs/esp32s3_procpu.overlay`` (I2S pins).
-
 zspot DK
 ********
 
@@ -33,77 +20,81 @@ The board ``zspot_dk/esp32s3/procpu``, which this repository defines
   about 330 pixels wide
 - Rotary knob, which sets the volume (alias ``zspot-knob``). Pressing it
   plays and pauses; held for three seconds it starts the Wi-Fi setup
-- No audio DAC: the I2S output is on the expansion connector, data on TX1
-  (GPIO43), bit clock on TX2 (GPIO39) and word select on RX2 (GPIO40)
+- No audio DAC: the I2S output is on the TX1, TX2 and RX2 pins of the
+  expansion connector, for an external I2S DAC
 
 What the player adds to the board is in
 ``app/boards/zspot_dk_esp32s3_procpu.overlay``.
 
-I2S pins
-********
+VIEWE UEDX32480035E-WB-A
+************************
 
-.. list-table::
-   :header-rows: 1
+- ESP32-S3 with 16 MB flash and 8 MB octal PSRAM
+- 3.5" 480x320 ST7796S display with CHSC6X touch controller, used in
+  landscape
+- Backlight enable on GPIO13, exposed to the player as ``zspot-backlight``
+- No audio DAC: an external I2S DAC is required
 
-   * - Signal
-     - GPIO
-     - Pinctrl
-   * - Data
-     - GPIO5
-     - ``I2S0_O_SD_GPIO5``
-   * - Bit clock
-     - GPIO6
-     - ``I2S0_O_BCK_GPIO6``
-   * - Word select (LRCK)
-     - GPIO7
-     - ``I2S0_O_WS_GPIO7``
-
-No master clock is used. The firmware sends 16-bit stereo at 44.1 kHz.
+The board's overlays are ``app/boards/uedx32480035e_wb_a_esp32s3_procpu.overlay``
+(display and touch orientation, backlight) and
+``app/socs/esp32s3_procpu.overlay`` (I2S pins).
 
 MAX98357 amplifier
 ******************
 
 The MAX98357 is a class-D amplifier with an I2S input that drives a speaker
-directly.
+directly. It connects to the two boards as follows; the pins of the zspot DK
+are on its expansion connector.
 
 .. list-table::
    :header-rows: 1
-   :widths: 20 25 55
+   :widths: 16 20 20 44
 
    * - MAX98357 pin
-     - Connect to
+     - zspot DK
+     - UEDX32480035E-WB-A
      - Notes
    * - DIN
+     - TX1 (GPIO43)
      - GPIO5
      - Audio data
    * - BCLK
+     - TX2 (GPIO39)
      - GPIO6
      - Bit clock
    * - LRC
+     - RX2 (GPIO40)
      - GPIO7
      - Word select
    * - GND
      - GND
+     - GND
      - Common ground with the board
    * - Vin
+     - 5 V or 3.3 V
      - 5 V or 3.3 V
      - 2.5 to 5.5 V; 5 V gives the most output power
    * - OUT+ / OUT-
      - Speaker
+     - Speaker
      - 4 to 8 Ω directly across the two; never connect either to ground
    * - GAIN
+     - Unconnected
      - Unconnected
      - Default gain; tie to GND or Vin to change it
    * - SD
      - Unconnected
+     - Unconnected
      - Mono mix of both channels on the usual breakouts; to Vin for the left
        channel only; low mutes
+
+No master clock is used. The firmware sends 16-bit stereo at 44.1 kHz.
 
 .. note::
 
    ``SD`` in the pinctrl names means *serial data* and goes to the amplifier's
    ``DIN``. The amplifier's own ``SD`` pin is *shutdown* and must not be
-   connected to GPIO5.
+   connected to the data pin.
 
 Volume is applied in software by the I2S sink, so ``GAIN`` only sets the
 maximum loudness.

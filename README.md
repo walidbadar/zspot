@@ -37,8 +37,8 @@ The full documentation is at <https://walidbadar.github.io/zspot/>.
   [ESP32-S3](https://walidbadar.github.io/zspot/player.html#esp32-s3) and
   [`native_sim`](https://walidbadar.github.io/zspot/player.html#native-sim), the controls, and the setup of
   [Search and Your Library](https://walidbadar.github.io/zspot/player.html#search-and-your-library).
-- [Hardware](https://walidbadar.github.io/zspot/hardware.html): the board, the
-  [I2S pins](https://walidbadar.github.io/zspot/hardware.html#i2s-pins) and the amplifier.
+- [Hardware](https://walidbadar.github.io/zspot/hardware.html): the boards and the
+  [MAX98357 amplifier](https://walidbadar.github.io/zspot/hardware.html#max98357-amplifier).
 - [The library](https://walidbadar.github.io/zspot/library.html): a
   [minimal example](https://walidbadar.github.io/zspot/library.html#minimal-example), the API, events and
   configuration.
