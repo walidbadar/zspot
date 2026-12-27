@@ -51,6 +51,16 @@ To make the device forget its account without giving it another:
 - Building with ``-DCONFIG_ZSPOT_CREDENTIALS_STORED=n`` makes the device wait
   to be picked at every start, without storing anything.
 
+The device signs in but plays nothing
+*************************************
+
+The log (see below) repeats ``Failed to fetch access token`` with ``error 1``:
+Spotify signed the device in but refuses it the access token that playing
+takes. That happened with two players of the same name on one account. The ID
+of a device is made from its name (``CONFIG_ZSPOT_DEVICE_NAME``), so two with
+one name share an ID. Give each a name of its own and pick the renamed one in
+the Spotify app again.
+
 The song shown after a restart is not the last one
 **************************************************
 

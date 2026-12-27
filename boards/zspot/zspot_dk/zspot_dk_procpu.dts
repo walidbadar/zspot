@@ -1,0 +1,176 @@
+/*
+ * Copyright (c) 2024-2025 Espressif Systems (Shanghai) Co., Ltd.
+ * Copyright (c) 2026 Muhammad Waleed Badar
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+
+#include <zephyr/dt-bindings/display/panel.h>
+#include <zephyr/dt-bindings/mipi_dbi/mipi_dbi.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/input/esp32-touch-sensor-input.h>
+#include <espressif/esp32s3/esp32s3.dtsi>
+#include <espressif/partitions_0x0_amp_16M.dtsi>
+#include "zspot_dk-pinctrl.dtsi"
+
+/ {
+	model = "zspot DK PROCPU";
+	compatible = "zspot,zspot-dk", "espressif,esp32s3";
+
+	chosen {
+		zephyr,sram = &sram1;
+		zephyr,console = &usb_serial;
+		zephyr,shell-uart = &usb_serial;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &slot0_partition;
+		zephyr,bt-hci = &esp32_bt_hci;
+		zephyr,display = &co5300;
+		zephyr,touch = &cst8xx;
+	};
+
+	aliases {
+		qdec0 = &encoder;
+		watchdog0 = &wdt0;
+	};
+
+	keys: keys {
+		compatible = "gpio-keys";
+		debounce-interval-ms = <10>;
+
+		encoder_button: encoder_button {
+			gpios = <&gpio0 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+			zephyr,code = <INPUT_KEY_0>;
+		};
+	};
+
+	lvgl_encoder_input {
+		compatible = "zephyr,lvgl-encoder-input";
+		rotation-input-code = <INPUT_REL_WHEEL>;
+		button-input-code = <INPUT_KEY_0>;
+	};
+
+	encoder: encoder {
+		compatible = "gpio-qdec";
+		gpios = <&gpio0 5 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+			<&gpio0 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+		zephyr,axis = <INPUT_REL_WHEEL>;
+		steps-per-period = <1>;
+		sample-time-us = <2000>;
+		idle-timeout-ms = <200>;
+	};
+
+	lcd_backlight_en {
+		compatible = "regulator-fixed";
+		regulator-name = "lcd_backlight_enable";
+		enable-gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>;  /* IO13-BL-EN */
+		regulator-boot-on;
+	};
+
+};
+
+&flash0 {
+	reg = <0x0 DT_SIZE_M(16)>;
+	ranges = <0x0 0x0 DT_SIZE_M(16)>;
+};
+
+&psram0 {
+	size = <DT_SIZE_M(8)>;
+};
+
+&dma {
+	status = "okay";
+};
+
+&timer0 {
+	status = "disabled";
+};
+
+&timer1 {
+	status = "disabled";
+};
+
+&timer2 {
+	status = "disabled";
+};
+
+&timer3 {
+	status = "disabled";
+};
+
+&wdt0 {
+	status = "okay";
+};
+
+&trng0 {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+/*
+ * The I2S output is on the expansion connector: its RX2, TX2 and TX1 pins.
+ * TX1 is the pin of UART0, which is off; the console is on USB.
+ */
+&i2s0 {
+	status = "okay";
+	pinctrl-0 = <&i2s0_default>;
+	pinctrl-names = "default";
+};
+
+&i2c0 {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-names = "default";
+
+	/* Hynitron CST8XX Capacitive Touch Controller */
+	cst8xx: cst8xx@15 {
+		status = "okay";
+		compatible = "hynitron,cst8xx";
+		reg = <0x15>;
+		irq-gpios = <&gpio0 4 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+		rst-gpios = <&gpio0 2 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&spi2 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	pinctrl-0 = <&spim2_default>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpio0 12 GPIO_ACTIVE_LOW>;
+
+	/* 466x466 AMOLED, driven over single-line SPI on its D0 line */
+	co5300: co5300@0 {
+		compatible = "chipone,co5300";
+		status = "okay";
+		reg = <0>;
+		spi-max-frequency = <DT_FREQ_M(80)>;
+		reset-gpios = <&gpio0 8 GPIO_ACTIVE_HIGH>;
+		pixel-format = "bgr24";
+		width = <466>;
+		height = <466>;
+		red-blue-swap;
+	};
+};
+
+&usb_serial {
+	status = "okay";
+};
+
+&esp32_bt_hci {
+	status = "okay";
+};
+
+&wifi {
+	status = "okay";
+};

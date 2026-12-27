@@ -18,6 +18,27 @@ The board's overlays are ``app/boards/uedx32480035e_wb_a_esp32s3_procpu.overlay`
 (display and touch orientation, backlight) and
 ``app/socs/esp32s3_procpu.overlay`` (I2S pins).
 
+zspot DK
+********
+
+The board ``zspot_dk/esp32s3/procpu``, which this repository defines
+(``boards/zspot/zspot_dk``):
+
+- ESP32-S3 with 16 MB flash and 8 MB octal PSRAM
+- 1.5" 466x466 round CO5300 AMOLED display with CST8XX touch controller,
+  drawn in 24 bits a pixel. The
+  panel is wired for four data lines; the board drives it over single-line
+  SPI on the first of them
+- The screens take the square inside the circle (``CONFIG_ZSPOT_UI_ROUND``),
+  about 330 pixels wide
+- Rotary knob, which sets the volume (alias ``zspot-knob``). Pressing it
+  plays and pauses; held for three seconds it starts the Wi-Fi setup
+- No audio DAC: the I2S output is on the expansion connector, data on TX1
+  (GPIO43), bit clock on TX2 (GPIO39) and word select on RX2 (GPIO40)
+
+What the player adds to the board is in
+``app/boards/zspot_dk_esp32s3_procpu.overlay``.
+
 I2S pins
 ********
 

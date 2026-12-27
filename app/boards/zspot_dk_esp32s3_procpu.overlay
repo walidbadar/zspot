@@ -1,0 +1,28 @@
+/*
+ * Copyright (c) 2026 Muhammad Waleed Badar
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+
+/* Turned off together with the display by the screen timeout. */
+/ {
+	aliases {
+		zspot-backlight = &{/lcd_backlight_en};
+		zspot-button = &button_held;
+		zspot-i2s = &i2s0;
+		zspot-knob = &encoder;
+	};
+
+	/*
+	 * The knob pressed: play or pause (src/knob.c); held for three seconds:
+	 * the Wi-Fi setup (src/provisioning.c)
+	 */
+	button_held: button_held {
+		compatible = "zephyr,input-longpress";
+		input = <&keys>;
+		input-codes = <INPUT_KEY_0>;
+		short-codes = <INPUT_KEY_PLAYPAUSE>;
+		long-codes = <INPUT_KEY_WLAN>;
+		long-delay-ms = <3000>;
+	};
+};

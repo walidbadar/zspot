@@ -50,13 +50,14 @@ jobs:
           west twister -T app -v --inline-logs --integration
           -p native_sim/native/64
 
-      - name: Build the player application for the ESP32-S3
+      - name: Build the player application for the ESP32-S3 boards
         # Warnings allowed: at -O3 the Espressif HAL and Zephyr have some,
         # which are not this project's to fix
         working-directory: zspot
         run: >
           west twister -T app -v --inline-logs --integration
-          -p uedx32480035e_wb_a/esp32s3/procpu --disable-warnings-as-errors
+          -p uedx32480035e_wb_a/esp32s3/procpu -p zspot_dk/esp32s3/procpu
+          --board-root boards --disable-warnings-as-errors
           -O twister-out-esp32s3
 
       - name: Run the unit tests

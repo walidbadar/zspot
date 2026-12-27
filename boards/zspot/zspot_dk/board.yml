@@ -1,0 +1,6 @@
+board:
+  name: zspot_dk
+  full_name: zspot DK
+  vendor: zspot
+  socs:
+  - name: esp32s3

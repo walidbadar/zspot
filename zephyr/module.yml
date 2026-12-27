@@ -5,3 +5,6 @@ name: zspot
 build:
   cmake: .
   kconfig: Kconfig
+  settings:
+    # boards/ of this repository: the zspot DK
+    board_root: .

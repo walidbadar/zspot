@@ -17,9 +17,11 @@ tests:
     platform_allow:
       - native_sim/native/64
       - uedx32480035e_wb_a/esp32s3/procpu
+      - zspot_dk/esp32s3/procpu
     integration_platforms:
       - native_sim/native/64
       - uedx32480035e_wb_a/esp32s3/procpu
+      - zspot_dk/esp32s3/procpu
   # What the board has and native_sim lacks: the settings, and with them the
   # stored credentials and the last song
   app.zspot.player.settings:
