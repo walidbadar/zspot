@@ -43,5 +43,7 @@ class AccessKeyFetcher {
   std::atomic<bool> keyPending = false;
   std::string accessKey;
   long long int expiresAt;
+  // No new request before this time: the last one failed
+  long long int retryAt = 0;
 };
 }  // namespace cspot

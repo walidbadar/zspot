@@ -32,6 +32,10 @@ using namespace cspot;
 static std::string CLIENT_ID =
     "65b708073fc0480ea92a077233ca87bd";  // Spotify web client's client id
 
+// After a request that failed the next one waits this long. The track queue
+// asks for the key ten times a second, and each request tries four times.
+static const long long RETRY_DELAY_MS = 5000;
+
 static std::string SCOPES =
     "streaming,user-library-read,user-library-modify,user-top-read,user-read-"
     "recently-played";  // Required access scopes
@@ -53,6 +57,11 @@ bool AccessKeyFetcher::isExpired() {
 
 std::string AccessKeyFetcher::getAccessKey() {
   if (!isExpired()) {
+    return accessKey;
+  }
+
+  if (static_cast<long long>(ctx->timeProvider->getSyncedTimestamp()) <
+      retryAt) {
     return accessKey;
   }
 
@@ -102,11 +111,13 @@ void AccessKeyFetcher::updateAccessKey() {
 
     // Perform a login5 request, containing the encoded protobuf data
     std::vector<uint8_t> responseBytes;
+    int status = 0;
     try {
-      responseBytes = zspot::HttpConnection::fetch(
-                          "POST", "https://login5.spotify.com/v3/login", {},
-                          encodedRequest, "application/x-protobuf")
-                          .body;
+      auto response = zspot::HttpConnection::fetch(
+          "POST", "https://login5.spotify.com/v3/login", {}, encodedRequest,
+          "application/x-protobuf");
+      status = response.status;
+      responseBytes = std::move(response.body);
     } catch (const std::exception& e) {
       // Not reachable right now: the caller asks again later
       CSPOT_LOG(error, "Access token request failed: %s", e.what());
@@ -133,7 +144,14 @@ void AccessKeyFetcher::updateAccessKey() {
       this->expiresAt =
           ctx->timeProvider->getSyncedTimestamp() + (expiresIn * 1000);
     } else {
-      CSPOT_LOG(error, "Failed to fetch access token");
+      CSPOT_LOG(error,
+                "Failed to fetch access token: HTTP %d, %u bytes, response %d, "
+                "error %d",
+                status, static_cast<unsigned>(responseBytes.size()),
+                static_cast<int>(loginResponse.which_response),
+                loginResponse.which_response == LoginResponse_error_tag
+                    ? static_cast<int>(loginResponse.response.error)
+                    : -1);
     }
 
     // Free up allocated memory for response
@@ -141,6 +159,10 @@ void AccessKeyFetcher::updateAccessKey() {
 
     retryCount--;
   } while (retryCount >= 0 && !success);
+
+  if (!success) {
+    retryAt = ctx->timeProvider->getSyncedTimestamp() + RETRY_DELAY_MS;
+  }
 
   keyPending = false;
 }
