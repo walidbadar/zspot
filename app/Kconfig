@@ -252,6 +252,12 @@ config ZSPOT_SCREEN_TIMEOUT_SECONDS
 	  not been touched for this long. The next touch turns it back on and
 	  does nothing else. Playback is not affected. 0 keeps the screen on.
 
+config ZSPOT_UI_ROUND
+	bool "The display is round"
+	help
+	  Lays the screens out in the square that fits into the circle of a
+	  round display, which would cut their corners off otherwise.
+
 endif # ZSPOT_UI
 
 config ZSPOT_WATCHDOG

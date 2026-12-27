@@ -277,6 +277,9 @@ Application options
        the button for three seconds (on where the board has the alias)
    * - ``ZSPOT_SCREEN_TIMEOUT_SECONDS``
      - Idle time before the screen turns off (0: never)
+   * - ``ZSPOT_UI_ROUND``
+     - The display is round: the screens are laid out in the square that
+       fits into its circle
    * - ``ZSPOT_WATCHDOG_TIMEOUT_SECONDS``
      - How long the system workqueue or the UI thread may stop for before
        the player restarts (60 s)

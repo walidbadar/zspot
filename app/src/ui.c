@@ -117,6 +117,11 @@ static void compute_layout(void)
 
 	lay.w = lv_display_get_horizontal_resolution(NULL);
 	lay.h = lv_display_get_vertical_resolution(NULL);
+	if (IS_ENABLED(CONFIG_ZSPOT_UI_ROUND)) {
+		/* The square inside the circle; see create_view() */
+		lay.w = MIN(lay.w, lay.h) * 1000 / 1415;
+		lay.h = lay.w;
+	}
 	portrait = lay.w <= lay.h;
 
 	lay.scale = portrait ? MIN(lay.w * 100 / 320, lay.h * 100 / 480)
@@ -525,6 +530,7 @@ static void apply_paused(void)
 }
 
 static lv_obj_t *create_box(lv_obj_t *parent, int32_t w, int32_t h);
+static lv_obj_t *create_view(lv_obj_t *screen);
 static lv_obj_t *create_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color,
 			      const char *text);
 
@@ -964,7 +970,7 @@ static void notice_show(const char *text, uint32_t timeout_ms)
 
 static void create_notice_bar(void)
 {
-	notice_bar = lv_obj_create(lv_layer_top());
+	notice_bar = lv_obj_create(create_view(lv_layer_top()));
 	lv_obj_remove_style_all(notice_bar);
 	lv_obj_set_size(notice_bar, LV_PCT(100), LV_SIZE_CONTENT);
 	lv_obj_align(notice_bar, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -1178,6 +1184,25 @@ static lv_obj_t *create_box(lv_obj_t *parent, int32_t w, int32_t h)
 	return box;
 }
 
+/*
+ * What the layout places things in: the screen, or on a round display a box
+ * of the layout's size in the middle of it, where the circle cuts nothing
+ * off. The box passes touches on to what is below it.
+ */
+static lv_obj_t *create_view(lv_obj_t *screen)
+{
+	lv_obj_t *view;
+
+	if (!IS_ENABLED(CONFIG_ZSPOT_UI_ROUND)) {
+		return screen;
+	}
+
+	view = create_box(screen, lay.w, lay.h);
+	lv_obj_set_clickable(view, false);
+	lv_obj_center(view);
+	return view;
+}
+
 static lv_obj_t *create_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color,
 			      const char *text)
 {
@@ -1300,16 +1325,18 @@ static lv_obj_t *create_icon_button(lv_obj_t *parent, const char *symbol, lv_eve
 static void create_list_screen(void)
 {
 	lv_obj_t *back_button;
+	lv_obj_t *view;
 
 	list_screen = lv_obj_create(NULL);
 	lv_obj_set_scrollable(list_screen, false);
 	lv_obj_set_style_bg_color(list_screen, COLOR_BG, 0);
 	lv_obj_set_style_bg_opa(list_screen, LV_OPA_COVER, 0);
+	view = create_view(list_screen);
 
-	back_button = create_icon_button(list_screen, LV_SYMBOL_LEFT, on_list_back_clicked);
+	back_button = create_icon_button(view, LV_SYMBOL_LEFT, on_list_back_clicked);
 	lv_obj_set_pos(back_button, sc(8), sc(2));
 
-	list_heading = create_label(list_screen, font_text, COLOR_TEXT, "");
+	list_heading = create_label(view, font_text, COLOR_TEXT, "");
 	lv_label_set_long_mode(list_heading, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(list_heading, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_size(list_heading, lay.w - 2 * sc(56),
@@ -1317,12 +1344,12 @@ static void create_list_screen(void)
 	lv_obj_align(list_heading, LV_ALIGN_TOP_MID, 0,
 		     (BAR_H - lv_font_get_line_height(font_text)) / 2);
 
-	list_rows = create_box(list_screen, lay.w, lay.h - BAR_H);
+	list_rows = create_box(view, lay.w, lay.h - BAR_H);
 	lv_obj_set_pos(list_rows, 0, BAR_H);
 	lv_obj_set_scrollable(list_rows, true);
 	lv_obj_set_scroll_dir(list_rows, LV_DIR_VER);
 
-	list_status = create_label(list_screen, font_text, COLOR_SUBTLE, "");
+	list_status = create_label(view, font_text, COLOR_SUBTLE, "");
 	lv_label_set_long_mode(list_status, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_set_style_text_align(list_status, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_width(list_status, lay.w - 2 * lay.margin);
@@ -1334,16 +1361,18 @@ static void create_entry_screen(void)
 {
 	lv_obj_t *button;
 	lv_obj_t *keyboard;
+	lv_obj_t *view;
 
 	entry_screen = lv_obj_create(NULL);
 	lv_obj_set_scrollable(entry_screen, false);
 	lv_obj_set_style_bg_color(entry_screen, COLOR_BG, 0);
 	lv_obj_set_style_bg_opa(entry_screen, LV_OPA_COVER, 0);
+	view = create_view(entry_screen);
 
-	button = create_icon_button(entry_screen, LV_SYMBOL_LEFT, on_entry_back_clicked);
+	button = create_icon_button(view, LV_SYMBOL_LEFT, on_entry_back_clicked);
 	lv_obj_set_pos(button, sc(8), sc(2));
 
-	entry_heading = create_label(entry_screen, font_text, COLOR_TEXT, "");
+	entry_heading = create_label(view, font_text, COLOR_TEXT, "");
 	lv_label_set_long_mode(entry_heading, LV_LABEL_LONG_MODE_DOTS);
 	lv_obj_set_style_text_align(entry_heading, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_size(entry_heading, lay.w - 2 * sc(56),
@@ -1351,10 +1380,10 @@ static void create_entry_screen(void)
 	lv_obj_align(entry_heading, LV_ALIGN_TOP_MID, 0,
 		     (BAR_H - lv_font_get_line_height(font_text)) / 2);
 
-	entry_hint = create_label(entry_screen, font_small, COLOR_SUBTLE, "");
+	entry_hint = create_label(view, font_small, COLOR_SUBTLE, "");
 	lv_obj_set_pos(entry_hint, lay.margin, BAR_H + sc(16));
 
-	entry_text = lv_textarea_create(entry_screen);
+	entry_text = lv_textarea_create(view);
 	lv_textarea_set_one_line(entry_text, true);
 	lv_textarea_set_max_length(entry_text, ENTRY_TEXT_MAX);
 	lv_obj_set_style_text_font(entry_text, font_text, 0);
@@ -1363,7 +1392,7 @@ static void create_entry_screen(void)
 	lv_obj_set_pos(entry_text, lay.margin, BAR_H + sc(40));
 	lv_obj_add_state(entry_text, LV_STATE_FOCUSED); /* shows the cursor */
 
-	button = create_box(entry_screen, sc(120), sc(40));
+	button = create_box(view, sc(120), sc(40));
 	lv_obj_align(button, LV_ALIGN_TOP_MID, 0, BAR_H + sc(104));
 	lv_obj_set_clickable(button, true);
 	lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
@@ -1376,7 +1405,7 @@ static void create_entry_screen(void)
 	lv_obj_set_hidden(button, !lay.entry_button);
 
 	/* The keyboard's confirm key acts like the button, its close key goes back. */
-	keyboard = lv_keyboard_create(entry_screen);
+	keyboard = lv_keyboard_create(view);
 	lv_obj_set_size(keyboard, lay.w, lay.keyboard_h);
 	lv_obj_set_style_text_font(keyboard, font_text, LV_PART_ITEMS);
 	lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -1410,6 +1439,7 @@ static void create_screen(void)
 	lv_obj_set_style_bg_grad_dir(screen, LV_GRAD_DIR_VER, 0);
 	lv_obj_set_style_bg_grad_stop(screen, 200, 0);
 	lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+	screen = create_view(screen);
 
 	/* Search bar between the two corner buttons; tapping it asks for the text */
 	/* Centred on the icons of the corner buttons, clear of the cover below */
