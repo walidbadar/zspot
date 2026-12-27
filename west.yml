@@ -16,10 +16,9 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      # main after v4.5.0 (v4.5.0-5408-gadd26c03d61), with the DTLS
-      # transport of mcumgr able to require a client certificate
-      # (MCUMGR_TRANSPORT_UDP_DTLS_CLIENT_AUTH)
-      revision: add26c03d61f469481fefca6256da82a3aff831a
+      # main after v4.5.0 (v4.5.0-9912-g9bec3165f1d), with the SPI bus of
+      # the CO5300 display driver, which the zspot DK is driven over
+      revision: 9bec3165f1d2e995dc96b8e9bfa4b9487684c643
       import:
         # Only the modules the library and the player application need
         name-allowlist:
