@@ -1086,6 +1086,33 @@ static void on_next_clicked(lv_event_t *e)
 	ops->next();
 }
 
+/* A swipe over the cover: left for the next song, right for the one before */
+static void on_swipe(lv_event_t *e)
+{
+	lv_indev_t *indev = lv_indev_active();
+	lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+
+	ARG_UNUSED(e);
+
+	if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) {
+		return;
+	}
+
+	/* Nothing to switch as long as the buttons are off */
+	if (lv_obj_has_state(next_button, LV_STATE_DISABLED)) {
+		return;
+	}
+
+	/* The finger may end on a button: lifting it there is not a tap */
+	lv_indev_wait_release(indev);
+
+	if (dir == LV_DIR_LEFT) {
+		ops->next();
+	} else {
+		ops->previous();
+	}
+}
+
 /* Off, the queue, the one track, off again; shown once the player confirms */
 static void on_repeat_clicked(lv_event_t *e)
 {
@@ -1493,6 +1520,10 @@ static void create_screen(void)
 	lv_obj_set_style_clip_corner(cover_box, true, 0);
 	lv_obj_set_style_bg_color(cover_box, COLOR_SURFACE, 0);
 	lv_obj_set_style_bg_opa(cover_box, LV_OPA_COVER, 0);
+
+	/* Swipes are taken over the cover alone, and end there */
+	lv_obj_add_event_cb(cover_box, on_swipe, LV_EVENT_GESTURE, NULL);
+	lv_obj_set_gesture_bubble(cover_box, false);
 
 	placeholder = create_label(cover_box, font_icon, COLOR_TRACK, LV_SYMBOL_AUDIO);
 	lv_obj_center(placeholder);

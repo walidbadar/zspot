@@ -121,6 +121,10 @@ on to without a break is stored at the next such moment. When the power is
 cut in the middle of a queue, the device therefore comes back with the song
 stored last, usually the one the queue was started with.
 
+A swipe to the left over the cover goes to the next song, a swipe to the
+right to the one before, like the two buttons. Swipes anywhere else on the
+screen do nothing.
+
 The screen turns off after ``CONFIG_ZSPOT_SCREEN_TIMEOUT_SECONDS`` (60 by
 default, 0 to keep it on) without a touch, together with the backlight when
 the board has the devicetree alias ``zspot-backlight``. The next touch wakes
