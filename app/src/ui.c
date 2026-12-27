@@ -422,7 +422,7 @@ static void set_controls_enabled(bool enabled)
 static void skip_end(void)
 {
 	if (skip_button != NULL) {
-		lv_obj_set_style_text_color(skip_button, COLOR_TEXT, 0);
+		lv_obj_set_style_text_color(skip_button, COLOR_SUBTLE, 0);
 		skip_button = NULL;
 	}
 }
@@ -456,7 +456,7 @@ static void skip_tick(void)
 		return;
 	}
 	red = (skip_ticks / SKIP_BLINK_TICKS) % 2 == 0;
-	lv_obj_set_style_text_color(skip_button, red ? COLOR_ERROR : COLOR_TEXT, 0);
+	lv_obj_set_style_text_color(skip_button, red ? COLOR_ERROR : COLOR_SUBTLE, 0);
 }
 
 static void apply_repeat(void)
