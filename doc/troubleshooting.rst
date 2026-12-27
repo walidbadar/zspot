@@ -61,6 +61,17 @@ of a device is made from its name (``CONFIG_ZSPOT_DEVICE_NAME``), so two with
 one name share an ID. Give each a name of its own and pick the renamed one in
 the Spotify app again.
 
+A song starts late after many skips
+***********************************
+
+The log (see below) repeats ``Audio key refused``: every song needs a key
+from Spotify, which hands out only so many in a short time and refuses the
+rest for a while. The device then asks again after a pause of up to 8 seconds
+and plays the song once it has the key; it gives the song up and goes on to
+the next one after eight refusals. Skipping through many songs quickly uses
+the keys up. The keys of the last 16 songs are kept, so going back to one of
+them needs none.
+
 The song shown after a restart is not the last one
 **************************************************
 

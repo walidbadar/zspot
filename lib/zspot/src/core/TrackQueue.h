@@ -36,6 +36,25 @@ struct TrackInfo {
   void loadPbEpisode(Episode* pbEpisode, const std::vector<uint8_t>& gid);
 };
 
+/**
+ * The audio keys of a queue. Spotify hands out only so many in a short time
+ * and refuses the rest, so the ones it gave are kept for the tracks that are
+ * played again, and after a refusal no track asks for a while.
+ *
+ * All but heldUntil is guarded by the mutex of the track list.
+ */
+struct AudioKeys {
+  // No key is asked for before this uptime, in ms
+  std::atomic<uint32_t> heldUntil = 0;
+  // Refusals in a row
+  int refusals = 0;
+  // Uptime of the last refusal, in ms, and whether there was one
+  uint32_t refusedAt = 0;
+  bool refused = false;
+  // File ID and key, the newest first
+  std::deque<std::pair<std::vector<uint8_t>, std::vector<uint8_t>>> known;
+};
+
 class QueuedTrack {
  public:
   QueuedTrack(TrackReference& ref, std::shared_ptr<cspot::Context> ctx,
@@ -61,6 +80,10 @@ class QueuedTrack {
   uint32_t requestedPosition;
   std::string identifier;
   bool loading = false;
+  // The player waits for this track: it is the next to be heard
+  bool wanted = false;
+  // Times Spotify refused the audio key of this track
+  int keyRefusals = 0;
 
   // Position in the play queue this entry plays
   int index = -1;
@@ -77,9 +100,14 @@ class QueuedTrack {
 
   void stepParseMetadata(Track* pbTrack, Episode* pbEpisode);
 
+  // Takes the key from @p keys when it is known; returns false when it has
+  // to be asked for
+  bool stepUseKnownKey(zspot::Mutex& trackListMutex, AudioKeys& keys);
+
+  // Asks for the key. A refused one is asked for again, a few times.
   void stepLoadAudioFile(
       zspot::Mutex& trackListMutex,
-      std::shared_ptr<zspot::Semaphore> updateSemaphore);
+      std::shared_ptr<zspot::Semaphore> updateSemaphore, AudioKeys& keys);
 
   void stepLoadCDNUrl(const std::string& accessKey);
 
@@ -113,6 +141,9 @@ class TrackQueue : public zspot::Task {
   bool hasTracks();
   bool isFinished();
   bool skipTrack(SkipDirection dir, bool expectNotify = true);
+  // Takes a track that cannot be played out of the queue; what follows it
+  // takes its place. Returns false when nothing does.
+  bool dropTrack(std::shared_ptr<QueuedTrack> track);
   bool updateTracks(uint32_t requestedPosition = 0, bool initial = false);
   TrackInfo getTrackInfo(std::string_view identifier);
 
@@ -164,6 +195,10 @@ class TrackQueue : public zspot::Task {
 
   bool isRunning = false;
 
+  AudioKeys audioKeys;
+
+  // Whether @p track may ask for its audio key now
+  bool keyAllowed(const std::shared_ptr<QueuedTrack>& track);
   void processTrack(std::shared_ptr<QueuedTrack> track);
 
   // Queue positions before and after @p index in the repeat mode, -1 at the

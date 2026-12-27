@@ -29,6 +29,24 @@
 
 ZSPOT_LOG_MODULE_DECLARE();
 
+// A skip is followed by more of them when the user goes through the queue:
+// the key is asked for once that has settled
+static const int SKIP_SETTLE_MS = 500;
+// A refused key is asked for again after a pause, which doubles with each
+// refusal in a row up to the longest one. A track is given up after as many
+// refusals as it has attempts.
+static const int KEY_ATTEMPTS = 8;
+static const int KEY_RETRY_DELAY_MS = 2000;
+static const int KEY_RETRY_DELAY_MAX_MS = 8000;
+// After a refusal only the track that is to play asks for its key, for this
+// long: the ones loaded ahead would take the keys it waits for
+static const int KEY_AHEAD_PAUSE_MS = 60000;
+// Keys kept for the tracks that are played again
+static const size_t KEYS_KNOWN_MAX = 16;
+
+// Counts the plays; see QueuedTrack::playNumber
+static std::atomic<uint32_t> playCounter{0};
+
 using namespace cspot;
 namespace TrackDataUtils {
 bool countryListContains(char* countryList, const char* country) {
@@ -137,7 +155,41 @@ void TrackInfo::loadPbEpisode(Episode* pbEpisode,
   duration = pbEpisode->duration;
 }
 
-static std::atomic<uint32_t> playCounter{0};
+// How long the audio key requests are still put off, 0 or less when they
+// are not. The uptime is taken in 32 bits, which wrap around.
+static int32_t keysHeldMs(const AudioKeys& keys) {
+  return static_cast<int32_t>(keys.heldUntil - k_uptime_get_32());
+}
+
+// Puts off the audio key requests for @p ms from now, never to earlier
+static void holdKeys(AudioKeys& keys, int ms) {
+  if (keysHeldMs(keys) < ms) {
+    keys.heldUntil = k_uptime_get_32() + ms;
+  }
+}
+
+// A key was refused: puts off the requests, returns for how long
+static int keyRefused(AudioKeys& keys) {
+  const int delayMs =
+      std::min(KEY_RETRY_DELAY_MS << std::min(keys.refusals, 8),
+               KEY_RETRY_DELAY_MAX_MS);
+
+  keys.refusals++;
+  keys.refusedAt = k_uptime_get_32();
+  keys.refused = true;
+  holdKeys(keys, delayMs);
+  return delayMs;
+}
+
+// A key was given: keeps it, in place of the oldest one when there are many
+static void keyGiven(AudioKeys& keys, const std::vector<uint8_t>& fileId,
+                     const std::vector<uint8_t>& key) {
+  keys.refusals = 0;
+  keys.known.emplace_front(fileId, key);
+  if (keys.known.size() > KEYS_KNOWN_MAX) {
+    keys.known.pop_back();
+  }
+}
 
 QueuedTrack::QueuedTrack(TrackReference& ref,
                          std::shared_ptr<cspot::Context> ctx,
@@ -264,13 +316,28 @@ void QueuedTrack::stepParseMetadata(Track* pbTrack, Episode* pbEpisode) {
   state = State::KEY_REQUIRED;
 }
 
+bool QueuedTrack::stepUseKnownKey(zspot::Mutex& trackListMutex,
+                                  AudioKeys& keys) {
+  std::scoped_lock lock(trackListMutex);
+
+  for (auto& [knownFileId, knownKey] : keys.known) {
+    if (knownFileId == fileId) {
+      CSPOT_LOG(info, "Audio key known");
+      audioKey = knownKey;
+      state = State::CDN_REQUIRED;
+      return true;
+    }
+  }
+  return false;
+}
+
 void QueuedTrack::stepLoadAudioFile(
     zspot::Mutex& trackListMutex,
-    std::shared_ptr<zspot::Semaphore> updateSemaphore) {
+    std::shared_ptr<zspot::Semaphore> updateSemaphore, AudioKeys& keys) {
   // Request audio key
   this->pendingAudioKeyRequest = ctx->session->requestAudioKey(
       trackId, fileId,
-      [this, &trackListMutex, updateSemaphore](
+      [this, &trackListMutex, updateSemaphore, &keys](
           bool success, const std::vector<uint8_t>& audioKey) {
         std::scoped_lock lock(trackListMutex);
 
@@ -278,11 +345,18 @@ void QueuedTrack::stepLoadAudioFile(
           CSPOT_LOG(info, "Got audio key");
           this->audioKey =
               std::vector<uint8_t>(audioKey.begin() + 4, audioKey.end());
+          keyGiven(keys, fileId, this->audioKey);
 
           state = State::CDN_REQUIRED;
         } else if (audioKey.empty()) {
           // No answer: the connection was lost, asked for again once it is
           // back
+          state = State::KEY_REQUIRED;
+        } else if (++keyRefusals < KEY_ATTEMPTS) {
+          // Refused, as Spotify does after many requests in a short time:
+          // no track asks again before the pause is over
+          CSPOT_LOG(error, "Audio key refused, asking again in %d s",
+                    keyRefused(keys) / 1000);
           state = State::KEY_REQUIRED;
         } else {
           CSPOT_LOG(error, "Failed to get audio key");
@@ -443,8 +517,9 @@ void TrackQueue::runTask() {
 
     int loadedIndex = currentTracksIndex;
 
-    // No tracks loaded yet
-    if (loadedIndex < 0) {
+    // No tracks loaded yet, or another device plays: nothing to load, and
+    // no audio keys to take from the device that does
+    if (loadedIndex < 0 || !playbackState->isActive()) {
       continue;
     } else {
       std::scoped_lock lock(tracksMutex);
@@ -509,6 +584,36 @@ std::shared_ptr<QueuedTrack> TrackQueue::consumeTrack(
   return preloadedTracks[offset];
 }
 
+bool TrackQueue::keyAllowed(const std::shared_ptr<QueuedTrack>& track) {
+  if (keysHeldMs(audioKeys) > 0) {
+    return false;
+  }
+
+  std::scoped_lock lock(tracksMutex);
+
+  if (audioKeys.refused &&
+      k_uptime_get_32() - audioKeys.refusedAt >= KEY_AHEAD_PAUSE_MS) {
+    audioKeys.refused = false;
+  }
+
+  // In the order they play: a track ahead waits until the ones before it
+  // are through with loading, and for a while after a refusal unless the
+  // player has got to it
+  for (auto& earlier : preloadedTracks) {
+    if (earlier == track) {
+      return earlier == preloadedTracks.front() || track->wanted ||
+             !audioKeys.refused;
+    }
+    if (earlier->state != QueuedTrack::State::READY &&
+        earlier->state != QueuedTrack::State::FAILED) {
+      return false;
+    }
+  }
+
+  // Not in the queue any more
+  return false;
+}
+
 void TrackQueue::processTrack(std::shared_ptr<QueuedTrack> track) {
   // The tracks keep their state and load on once the connection is back
   if (!ctx->session->isConnected()) {
@@ -521,7 +626,10 @@ void TrackQueue::processTrack(std::shared_ptr<QueuedTrack> track) {
                               processSemaphore);
       break;
     case QueuedTrack::State::KEY_REQUIRED:
-      track->stepLoadAudioFile(tracksMutex, processSemaphore);
+      if (!track->stepUseKnownKey(tracksMutex, audioKeys) &&
+          keyAllowed(track)) {
+        track->stepLoadAudioFile(tracksMutex, processSemaphore, audioKeys);
+      }
       break;
     case QueuedTrack::State::CDN_REQUIRED:
       track->stepLoadCDNUrl(accessKey);
@@ -696,9 +804,47 @@ TrackQueue::RepeatMode TrackQueue::getRepeat() {
   return repeatMode;
 }
 
+bool TrackQueue::dropTrack(std::shared_ptr<QueuedTrack> track) {
+  {
+    std::scoped_lock lock(tracksMutex);
+
+    auto dropped =
+        std::find(preloadedTracks.begin(), preloadedTracks.end(), track);
+
+    if (dropped == preloadedTracks.end()) {
+      // Gone already
+      return true;
+    }
+
+    if (dropped != preloadedTracks.begin()) {
+      // Preloaded ahead of the track that plays: the one after it is
+      // loaded in its place
+      int next = followingIndex(track->index);
+
+      preloadedTracks.erase(dropped, preloadedTracks.end());
+      if (next != track->index) {
+        queueTrackAt(next, false);
+      }
+      return true;
+    }
+
+    if (followingIndex(track->index) == track->index) {
+      // Repeated alone: nothing else to go on with
+      return false;
+    }
+  }
+
+  // The current track: the queue moves on, as when the user skips it
+  return skipTrack(SkipDirection::NEXT, true);
+}
+
 bool TrackQueue::skipTrack(SkipDirection dir, bool expectNotify) {
   bool skipped = true;
   std::scoped_lock lock(tracksMutex);
+
+  if (dir == SkipDirection::PREV || expectNotify) {
+    holdKeys(audioKeys, SKIP_SETTLE_MS);
+  }
 
   if (dir == SkipDirection::PREV) {
     uint64_t position =

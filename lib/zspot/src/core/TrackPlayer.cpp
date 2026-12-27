@@ -34,6 +34,11 @@ struct TrackReference;
 
 using namespace cspot;
 
+// A request to the audio CDN that fails is repeated before the track is given up
+static const int STREAM_ATTEMPTS = 3;
+static const int STREAM_RETRY_DELAY_MS = 1000;
+static const int TRACK_LOAD_TIMEOUT_MS = 5000;
+
 static size_t vorbisReadCb(void* ptr, size_t size, size_t nmemb,
                            TrackPlayer* self) {
   return self->_vorbisRead(ptr, size, nmemb);
@@ -114,15 +119,24 @@ void TrackPlayer::seekMs(size_t ms) {
   this->pendingSeekPositionMs = ms > 0 ? ms : 1;
 }
 
-// A request to the audio CDN that fails is repeated before the track is given up
-static const int STREAM_ATTEMPTS = 3;
-static const int STREAM_RETRY_DELAY_MS = 1000;
-static const int TRACK_LOAD_TIMEOUT_MS = 5000;
+std::shared_ptr<QueuedTrack> TrackPlayer::giveUp(
+    std::shared_ptr<QueuedTrack> track, std::shared_ptr<QueuedTrack> previous,
+    int offset) {
+  if (!trackQueue->dropTrack(track)) {
+    // Nothing follows it
+    this->eofCallback();
+    return track;
+  }
+
+  // The queue has another track in its place: at its head when it was the
+  // current one, after the one before it otherwise
+  return offset == 0 ? nullptr : previous;
+}
 
 void TrackPlayer::runTask() {
   std::scoped_lock lock(runningMutex);
 
-  std::shared_ptr<QueuedTrack> track, newTrack = nullptr;
+  std::shared_ptr<QueuedTrack> track, previousTrack, newTrack = nullptr;
 
   int trackOffset = 0;
   bool eof = false;
@@ -166,19 +180,27 @@ void TrackPlayer::runTask() {
       continue;
     }
 
+    previousTrack = track;
     track = newTrack;
 
     inFuture = trackOffset > 0;
 
     if (track->state != QueuedTrack::State::READY) {
       // The time without a connection does not count: the track loads on
-      // once the connection is back
+      // once the connection is back. Neither does the time it waits for its
+      // turn to ask for the audio key.
       int waitedMs = 0;
+
+      track->wanted = true;
       while (track->state != QueuedTrack::State::READY &&
              track->state != QueuedTrack::State::FAILED && !pendingReset &&
              isRunning && waitedMs < TRACK_LOAD_TIMEOUT_MS) {
         track->loadedSemaphore->twait(250);
-        waitedMs = ctx->session->isConnected() ? waitedMs + 250 : 0;
+        if (!ctx->session->isConnected()) {
+          waitedMs = 0;
+        } else if (track->state != QueuedTrack::State::KEY_REQUIRED) {
+          waitedMs += 250;
+        }
       }
 
       if (pendingReset) {
@@ -187,7 +209,7 @@ void TrackPlayer::runTask() {
 
       if (track->state != QueuedTrack::State::READY) {
         CSPOT_LOG(error, "Track failed to load, skipping it");
-        this->eofCallback();
+        track = giveUp(track, previousTrack, trackOffset);
         continue;
       }
     }
@@ -228,7 +250,7 @@ void TrackPlayer::runTask() {
       if (!opened) {
         CSPOT_LOG(error, "Giving up on this track, skipping it");
         currentTrackStream = nullptr;
-        this->eofCallback();
+        track = giveUp(track, previousTrack, trackOffset);
         continue;
       }
 

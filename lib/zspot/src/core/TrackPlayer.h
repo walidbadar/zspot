@@ -97,5 +97,12 @@ class TrackPlayer : zspot::Task {
   zspot::Mutex runningMutex;
 
   void runTask() override;
+
+  // Takes @p track, at @p offset in the queue and after @p previous, out of
+  // the queue because it cannot be played. Returns the track the player
+  // goes on from.
+  std::shared_ptr<QueuedTrack> giveUp(std::shared_ptr<QueuedTrack> track,
+                                      std::shared_ptr<QueuedTrack> previous,
+                                      int offset);
 };
 }  // namespace cspot
