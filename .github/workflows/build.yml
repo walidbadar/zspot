@@ -25,6 +25,10 @@ jobs:
           west init -l .
           west update -o=--depth=1 -n
 
+      - name: Install the Python packages of the pinned Zephyr
+        # The image may be behind them: Zephyr's build scripts check versions
+        run: pip3 install --no-cache-dir -r zephyr/scripts/requirements-base.txt
+
       - name: Install the nanopb generator prerequisites
         run: |
           pip3 install --no-cache-dir grpcio-tools
