@@ -33,6 +33,7 @@ target_sources_ifdef(CONFIG_ZSPOT_KNOB                      app PRIVATE src/knob
 target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
   src/ui.c
   src/cover.c
+  src/icons.c
   src/library.c
   src/lyrics.c
 )
