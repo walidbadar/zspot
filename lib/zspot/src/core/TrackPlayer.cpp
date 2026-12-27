@@ -96,8 +96,34 @@ void TrackPlayer::stop() {
   std::scoped_lock lock(runningMutex);
 }
 
+void TrackPlayer::switchTrack() {
+  if (currentSongPlaying) {
+    pendingSwitch = true;
+  } else {
+    // Nothing plays that could go on
+    resetState();
+  }
+}
+
+bool TrackPlayer::switchReady() {
+  int offset = 0;
+  auto next = trackQueue->consumeTrack(nullptr, offset);
+
+  if (next == nullptr) {
+    return true;
+  }
+
+  if (next->state == QueuedTrack::State::FAILED) {
+    // It cannot be played: on to the one after it, when there is one
+    return !trackQueue->dropTrack(next);
+  }
+
+  return next->state == QueuedTrack::State::READY;
+}
+
 void TrackPlayer::resetState(bool paused) {
   // Mark for reset
+  this->pendingSwitch = false;
   this->pendingReset = true;
   this->currentSongPlaying = false;
   this->startPaused = paused;
@@ -184,6 +210,10 @@ void TrackPlayer::runTask() {
     track = newTrack;
 
     inFuture = trackOffset > 0;
+    if (trackOffset == 0) {
+      // The player got to the track a skip went to by itself
+      pendingSwitch = false;
+    }
 
     if (track->state != QueuedTrack::State::READY) {
       // The time without a connection does not count: the track loads on
@@ -276,6 +306,11 @@ void TrackPlayer::runTask() {
       CSPOT_LOG(info, "Playing");
 
       while (!eof && currentSongPlaying) {
+        if (pendingSwitch && switchReady()) {
+          resetState();
+          break;
+        }
+
         // Execute seek if needed
         if (pendingSeekPositionMs > 0) {
           uint32_t seekPosition = pendingSeekPositionMs;

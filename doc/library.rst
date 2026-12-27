@@ -136,7 +136,10 @@ Events
      - The PCM that follows belongs to a new track
    * - ``ZSPOT_EVENT_PLAYBACK_START``, ``ZSPOT_EVENT_SEEK``
      - Playback starts at, or jumps to, ``position_ms``
-   * - ``ZSPOT_EVENT_NEXT``, ``ZSPOT_EVENT_PREV``, ``ZSPOT_EVENT_FLUSH``
+   * - ``ZSPOT_EVENT_NEXT``, ``ZSPOT_EVENT_PREV``
+     - The queue went to another track. The one that plays goes on until
+       that one starts, with ``ZSPOT_EVENT_PLAYBACK_START``
+   * - ``ZSPOT_EVENT_FLUSH``
      - Drop buffered audio
    * - ``ZSPOT_EVENT_DEPLETED``
      - The last track of the queue was decoded. Call

@@ -29,8 +29,9 @@ enum ui_repeat {
 
 struct ui_ops {
 	void (*set_paused)(bool paused);
-	void (*next)(void);
-	void (*previous)(void);
+	/** Both return whether there is a song to go to. */
+	bool (*next)(void);
+	bool (*previous)(void);
 	/** The repeat button was tapped; answer with ui_set_repeat(). */
 	void (*set_repeat)(enum ui_repeat mode);
 	void (*seek)(uint32_t position_ms);

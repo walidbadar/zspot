@@ -283,8 +283,14 @@ void SpircHandler::notify() {
 bool SpircHandler::skipSong(TrackQueue::SkipDirection dir) {
   bool skipped = trackQueue->skipTrack(dir);
 
-  // Reset track state
-  trackPlayer->resetState(!skipped);
+  if (skipped && playbackState->innerFrame.state.status ==
+                     PlayStatus_kPlayStatusPlay) {
+    // What plays goes on until the track skipped to has loaded
+    trackPlayer->switchTrack();
+  } else {
+    // Reset track state
+    trackPlayer->resetState(!skipped);
+  }
 
   // send NEXT or PREV event only when successful
   return skipped;

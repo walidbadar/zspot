@@ -181,6 +181,12 @@ static void compute_layout(void)
 #define POSITION_TICKS   5 /* progress refresh: every 250 ms */
 #define WATCHDOG_TICKS   20 /* watchdog feed: every second */
 
+/* A skip: half a blink, a refused one, before one that waits blinks, and its end */
+#define SKIP_BLINK_TICKS    (250 / TICK_MS)
+#define SKIP_REFUSED_TICKS  (1000 / TICK_MS)
+#define SKIP_PATIENCE_TICKS (1500 / TICK_MS)
+#define SKIP_GIVE_UP_TICKS  (60000 / TICK_MS)
+
 /* How long the network indicator has to be held to open the Wi-Fi settings */
 #define WIFI_HOLD_MS     1000
 #define WIFI_FORGET_HOLD_MS 1000
@@ -391,6 +397,10 @@ static lv_obj_t *prev_button;
 static lv_obj_t *play_button;
 static lv_obj_t *play_icon;
 static lv_obj_t *next_button;
+/* The button that blinks for a skip, how long it has, and whether the skip was taken */
+static lv_obj_t *skip_button;
+static uint32_t skip_ticks;
+static bool skip_taken;
 /* Repeat toggle at the end of the transport row: green when on, with a dot
  * below, and a "1" when it repeats the one track, as in the Spotify app */
 static lv_obj_t *repeat_button;
@@ -506,6 +516,47 @@ static void set_controls_enabled(bool enabled)
 	ARRAY_FOR_EACH(controls, i) {
 		lv_obj_set_state(controls[i], LV_STATE_DISABLED, !enabled);
 	}
+}
+
+/* The button of a skip blinks red: twice when it is refused, and while its song loads */
+static void skip_end(void)
+{
+	if (skip_button != NULL) {
+		lv_obj_set_style_text_color(skip_button, COLOR_TEXT, 0);
+		skip_button = NULL;
+	}
+}
+
+static void skip_begin(lv_obj_t *button, bool taken)
+{
+	skip_end();
+	/* A song that is loaded paused has nothing to wait for */
+	if (taken && paused) {
+		return;
+	}
+	skip_button = button;
+	skip_taken = taken;
+	skip_ticks = 0;
+}
+
+static void skip_tick(void)
+{
+	const uint32_t end_ticks = skip_taken ? SKIP_GIVE_UP_TICKS : SKIP_REFUSED_TICKS;
+	bool red;
+
+	if (skip_button == NULL) {
+		return;
+	}
+	if (++skip_ticks >= end_ticks) {
+		skip_end();
+		return;
+	}
+	/* Most songs load before the blinking would start */
+	if (skip_taken && skip_ticks < SKIP_PATIENCE_TICKS) {
+		return;
+	}
+	red = (skip_ticks / SKIP_BLINK_TICKS) % 2 == 0;
+	lv_obj_set_style_text_color(skip_button, red ? COLOR_ERROR : COLOR_TEXT, 0);
 }
 
 static void apply_repeat(void)
@@ -790,6 +841,7 @@ static void apply(const struct ui_msg *msg)
 		notice_show(msg->notice.text, msg->notice.timeout_ms);
 		break;
 	case UI_MSG_TRACK:
+		skip_end();
 		track_shown = true;
 		strcpy(track_title, msg->track.title);
 		strcpy(track_artist, msg->track.artist);
@@ -1009,6 +1061,8 @@ static void on_tick(lv_timer_t *timer)
 		apply(&msg);
 	}
 
+	skip_tick();
+
 	if (ticks % WATCHDOG_TICKS == 0) {
 		watchdog_feed(watchdog_channel);
 	}
@@ -1077,13 +1131,13 @@ static void on_play_clicked(lv_event_t *e)
 static void on_prev_clicked(lv_event_t *e)
 {
 	ARG_UNUSED(e);
-	ops->previous();
+	skip_begin(prev_button, ops->previous());
 }
 
 static void on_next_clicked(lv_event_t *e)
 {
 	ARG_UNUSED(e);
-	ops->next();
+	skip_begin(next_button, ops->next());
 }
 
 /* A swipe over the cover: left for the next song, right for the one before */
@@ -1107,9 +1161,9 @@ static void on_swipe(lv_event_t *e)
 	lv_indev_wait_release(indev);
 
 	if (dir == LV_DIR_LEFT) {
-		ops->next();
+		skip_begin(next_button, ops->next());
 	} else {
-		ops->previous();
+		skip_begin(prev_button, ops->previous());
 	}
 }
 

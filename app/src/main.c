@@ -294,8 +294,8 @@ static void on_event(const struct zspot_event *event, void *user_data)
 		break;
 	case ZSPOT_EVENT_NEXT:
 	case ZSPOT_EVENT_PREV:
+		/* What plays goes on until the other song starts, which flushes */
 		end_cancel();
-		sink_flush();
 		break;
 	case ZSPOT_EVENT_DEPLETED:
 		LOG_INF("Queue finished");
@@ -403,20 +403,22 @@ static void ui_seek(uint32_t position_ms)
 	}
 }
 
-static void ui_next(void)
+static bool ui_next(void)
 {
-	if (!track_waiting() && zspot_next()) {
-		end_cancel();
-		sink_flush();
+	if (track_waiting() || !zspot_next()) {
+		return false;
 	}
+	end_cancel();
+	return true;
 }
 
-static void ui_previous(void)
+static bool ui_previous(void)
 {
-	if (!track_waiting() && zspot_previous()) {
-		end_cancel();
-		sink_flush();
+	if (track_waiting() || !zspot_previous()) {
+		return false;
 	}
+	end_cancel();
+	return true;
 }
 
 /* The button shows the modes of the library under its own names */

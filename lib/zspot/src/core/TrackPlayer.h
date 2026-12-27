@@ -51,6 +51,9 @@ class TrackPlayer : zspot::Task {
   // CDNTrackStream::TrackInfo getCurrentTrackInfo();
   void seekMs(size_t ms);
   void resetState(bool paused = false);
+  // The queue went to another track. The one that plays goes on until that
+  // one has loaded, so that a skip leaves no silence while it does.
+  void switchTrack();
 
   // Vorbis codec callbacks
   size_t _vorbisRead(void* ptr, size_t size, size_t nmemb);
@@ -88,6 +91,8 @@ class TrackPlayer : zspot::Task {
 
   std::atomic<bool> isRunning = false;
   std::atomic<bool> pendingReset = false;
+  // A skip waits for the track it goes to; see switchTrack()
+  std::atomic<bool> pendingSwitch = false;
   std::atomic<bool> inFuture = false;
   // The last track of the queue was decoded to its end: nothing is read any more
   std::atomic<bool> endOfQueueReached = false;
@@ -97,6 +102,9 @@ class TrackPlayer : zspot::Task {
   zspot::Mutex runningMutex;
 
   void runTask() override;
+
+  // Whether the track a skip goes to is there to be played
+  bool switchReady();
 
   // Takes @p track, at @p offset in the queue and after @p previous, out of
   // the queue because it cannot be played. Returns the track the player
