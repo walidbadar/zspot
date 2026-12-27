@@ -65,22 +65,19 @@ A song starts late after many skips
 ***********************************
 
 The log (see below) repeats ``Audio key refused``: every song needs a key
-from Spotify, which hands out only so many in a short time and refuses the
-rest for a while. The device then asks again after a pause of up to 8 seconds
-and plays the song once it has the key; it gives the song up and goes on to
-the next one after eight refusals. After a skip the song before goes on
-playing in the meantime. Skipping through many songs quickly uses
-the keys up. The keys of the last 16 songs are kept, so going back to one of
-them needs none.
+from Spotify, which hands out only so many in a short time, and skipping
+through many songs quickly uses them up. The device asks again after a pause
+of up to 8 seconds and gives the song up after eight refusals; the song
+before goes on playing in the meantime. The keys of the last 16 songs are
+kept, so going back to one of them needs none.
 
 The song shown after a restart is not the last one
 **************************************************
 
-The device stores the song only while no audio goes out, because writing to
-the flash would interrupt it: when the song is paused or moved, when it was
-just started, at the end of the queue and when another device takes over.
-Songs that the queue moved on to by itself are not stored until then. Pause
-before switching the device off to come back to the same song and position.
+The device stores the song only while no audio goes out (see
+:doc:`player`), so songs that the queue moved on to by itself are not
+stored. Pause before switching the device off to come back to the same song
+and position.
 
 Play on the song shown after a restart answers "Cannot play the last song"
 when Spotify turned the request down, for example because the song is no

@@ -49,32 +49,6 @@ or link it into an existing workspace:
 To use only the library from another project, add the repository to that
 project's west manifest or pass ``-DZEPHYR_EXTRA_MODULES=/path/to/zspot``.
 
-Repository layout
-*****************
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 75
-
-   * - Path
-     - Contents
-   * - ``app/``
-     - The player application: UI, Wi-Fi, library view, lyrics, battery,
-       stored credentials and last song
-   * - ``lib/zspot/``
-     - The protocol library: Spotify protocol core, Zephyr port layer,
-       C API, I2S sink, Tremor Vorbis decoder
-   * - ``include/zspot/``
-     - Public headers of the library
-   * - ``scripts/``
-     - Web API authorisation, zeroconf hand-over emulator, ``native_sim``
-       LAN bridge
-   * - ``tests/``
-     - Twister test suites; ``tests/fuzz/`` the fuzz targets of the parsers
-       (:doc:`security`)
-   * - ``doc/``
-     - This documentation
-
 Building the documentation
 **************************
 

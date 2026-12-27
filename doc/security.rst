@@ -1,11 +1,10 @@
 Secure boot
 ###########
 
-What the player stores on its flash is encrypted by the secure storage with a
-key derived from the ID of the device (:doc:`player`). That keeps the
-credentials out of a plain copy of the flash, but not from somebody with the
-device in hand, who can read the ID from the chip. What a device can do about
-that depends on its SoC, and Zephyr offers it in two layers.
+What the player stores on its flash is encrypted with a key derived from the
+ID of the device (:doc:`player`). That keeps the credentials out of a plain
+copy of the flash, but not from somebody with the device in hand, who can
+read the ID from the chip. Zephyr offers two layers against that.
 
 Signed images
 *************
@@ -34,9 +33,9 @@ since a device only ever takes images signed with it:
 ``imgtool`` is in the MCUboot module that the manifest brings
 (``bootloader/mcuboot/scripts/imgtool.py``), or ``pip install imgtool``.
 
-This guards the player against a corrupted or a foreign image. It does not
-guard it against somebody with the device: without the layer below, the
-bootloader itself can be replaced, and the flash read.
+This guards the player against a corrupted or a foreign image, not against
+somebody with the device: without the layer below, the bootloader itself can
+be replaced, and the flash read.
 
 Hardware secure boot and flash encryption
 *****************************************
@@ -46,14 +45,10 @@ bootloader signed with a key burned into its fuses, and flash encryption that
 makes the flash unreadable off the chip. Both are irreversible once enabled,
 both need the bootloader to enable them, and both are specific to the SoC.
 
-Zephyr does not provide them for the Espressif SoCs at the time of writing:
-its build of MCUboot has neither, and its SoC tree carries only the
-beginnings (the emulation of eFuses in flash). On the player's board the ROM
-therefore starts whatever is in the flash, and the protection of the stored
-credentials remains the one above. When Zephyr gains the features, the signed
-image and its key are the part that stays the same; what is added is the
-bootloader that enables them and, for flash encryption, an image that writes
-the flash in the blocks the encryption needs.
+Zephyr does not provide them for the Espressif SoCs at the time of writing.
+On the player's boards the ROM therefore starts whatever is in the flash,
+and the protection of the stored credentials remains the one above. When
+Zephyr gains the features, the signed image and its key stay the same.
 
 Fuzzing
 *******

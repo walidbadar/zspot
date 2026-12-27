@@ -11,14 +11,24 @@ a Spotify Connect speaker with its own touch UI.
 ESP32-S3
 ********
 
-The supported board is the VIEWE UEDX32480035E-WB-A (ESP32-S3, 8 MB PSRAM,
-480x320 touch display). It has no DAC on board; see :doc:`hardware` for the
-wiring.
+The supported boards are the zspot DK (ESP32-S3, 8 MB PSRAM, round 466x466
+touch display, rotary knob), which this repository defines, and the VIEWE
+UEDX32480035E-WB-A (ESP32-S3, 8 MB PSRAM, 480x320 touch display). Neither
+has a DAC on board; see :doc:`hardware` for the wiring.
+
+.. code-block:: sh
+
+   west build -p -b zspot_dk/esp32s3/procpu zspot/app
+   west flash
 
 .. code-block:: sh
 
    west build -p -b uedx32480035e_wb_a/esp32s3/procpu zspot/app
    west flash
+
+The zspot DK shows up in the Spotify app as "ZSpot DK", the other board as
+"ZSpot" (``CONFIG_ZSPOT_DEVICE_NAME``): two players on one network need
+different names.
 
 Using it
 ********
@@ -39,15 +49,35 @@ Using it
      - Your Library: Liked Songs and playlists
    * - Microphone button
      - Switch between cover and lyrics
+   * - Play button
+     - Play and pause
+   * - Next and previous buttons, or a swipe over the cover
+     - Go to the next song or the one before: a swipe to the left is next,
+       to the right previous. The song that plays goes on until the other
+       one has loaded. The button blinks red while that takes longer than a
+       moment, and for a second when there is no song to go to. Swipes
+       anywhere else on the screen do nothing.
+   * - Progress and volume sliders
+     - Seek within the song and set the volume; the speaker symbol mutes
+   * - Knob (zspot DK)
+     - Turning sets the volume, pressing plays and pauses, and holding it
+       for three seconds starts the Wi-Fi setup from a phone
    * - Repeat button
      - Cycle through off, repeat the queue and repeat the track (shown with
        a "1"). The Spotify app shows either repeat as on, and its repeat
        toggle turns the button on and off. Skipping ahead ends repeating the
        track, as in the app.
 
-Wi-Fi credentials are stored on the device. Once it is connected, select it
-in the Spotify app; the layout adapts to the resolution and orientation of
-the display.
+The layout adapts to the resolution and orientation of the display. Lists
+show the first 30 entries, and the fonts cover Latin text only. Lyrics come
+from `LRCLIB <https://lrclib.net>`_ and need no account. A battery symbol
+appears next to the Wi-Fi symbol when the board has a fuel gauge (devicetree
+alias ``fuel-gauge0``).
+
+The screen turns off after ``CONFIG_ZSPOT_SCREEN_TIMEOUT_SECONDS`` without a
+touch (60 by default, 0 to keep it on), with the backlight when the board
+has the alias ``zspot-backlight``. The next touch wakes it and does nothing
+else.
 
 Wi-Fi setup from a phone
 ========================
@@ -56,9 +86,9 @@ The network can also be entered from a phone, which is the way for a player
 without a screen (``CONFIG_ZSPOT_PROVISIONING``, on where the board has the
 button alias ``zspot-button``, see :doc:`hardware`):
 
-1. Hold the button for three seconds. The player becomes an open access point
-   named ``zspot-`` and the last four digits of its MAC address, and a notice
-   on the screen, where there is one, says so.
+1. Hold the button for three seconds (the knob on the zspot DK). The player
+   becomes an open access point named ``zspot-`` and the last four digits of
+   its MAC address, and says so on its screen.
 2. Join that network with the phone and open ``192.168.4.1``. The browser is
    sent on to ``https://192.168.4.1`` and warns about the certificate, which
    is the player's own: go on.
@@ -79,62 +109,40 @@ entered, the access point goes after ten minutes
 ``CONFIG_ZSPOT_PROVISIONING_PASSWORD`` gives the access point a WPA2 password
 instead of leaving it open.
 
-The device remembers the account that picked it and signs in on its own after
-a restart, so it only has to be picked once
-(``CONFIG_ZSPOT_CREDENTIALS_STORED``). When Spotify no longer accepts the
-stored credentials, they are removed and the device waits to be picked again.
+The account
+===========
 
-The Spotify credentials are stored encrypted: they go through Zephyr's secure
-storage, which seals them with AES-GCM under a key derived from the ID of the
-device before they reach the settings. A copy of the flash does not show
-them, and an entry that was altered is refused. This is not protection from
-somebody who has the device in hand, since the device ID can be read from it
-as well; that takes the flash encryption of the SoC, which burns eFuses and
-is left for when the firmware is no longer in development.
+Once the player is on the network, pick it in the Spotify app. It remembers
+the account and signs in on its own after a restart
+(``CONFIG_ZSPOT_CREDENTIALS_STORED``). Another account takes it over by
+picking it, on the same network; should Spotify reject that account, the
+player goes back to the one before. Credentials that Spotify no longer
+accepts are removed, and the player waits to be picked again.
 
-The Web API credentials (client ID, client secret and refresh token) are kept
-the same way, once a build has carried them to the device; see
-:ref:`search-and-your-library`. So are the Wi-Fi passwords, which Zephyr's
-Wi-Fi credentials library keeps in the secure storage.
+The Spotify credentials, the Web API credentials
+(:ref:`search-and-your-library`) and the Wi-Fi passwords are stored
+encrypted, through Zephyr's secure storage: AES-GCM under a key derived from
+the ID of the device. A copy of the flash does not show them, and an altered
+entry is refused. Somebody with the device in hand can read that ID as well;
+see :doc:`security`.
 
-Another account takes the device over by picking it in its Spotify app, on
-the same network: the device signs out, signs in with that account and
-remembers it instead. Should Spotify reject the new account, the device goes
-back to the one before.
-
-When the last track of the queue has been played, the device reports the end
-to Spotify and shows that track paused at its start.
+The last song
+=============
 
 After a restart the Now Playing screen shows the last song, paused where it
-was paused, instead of the notice to pick the device. The song is kept
-wherever the settings subsystem is enabled; there is no option for it. Play
-starts it on this device and goes on with
-its playlist or album when it was played from one; the progress slider picks
-where it starts. This uses the Web API set up for
-:ref:`search and Your Library <search-and-your-library>`; without that the
-notice is shown as before.
+was. Play starts it on this device and goes on with its playlist or album;
+the progress slider picks where it starts. This needs the settings subsystem
+and the Web API set up for :ref:`search and Your Library
+<search-and-your-library>`; without the Web API the notice to pick the
+device is shown instead.
 
-Writing to the flash interrupts the audio, so the song is stored while none
-goes out: when it is paused or moved, when it was just started, at the end
-of the queue and when another device takes over. A song that the queue moved
-on to without a break is stored at the next such moment. When the power is
-cut in the middle of a queue, the device therefore comes back with the song
-stored last, usually the one the queue was started with.
+Writing to the flash interrupts the audio, so the song is stored only while
+none goes out: when it is paused or moved, when it was just started, at the
+end of the queue and when another device takes over. After a power cut in
+the middle of a queue the player therefore comes back with the song stored
+last, usually the one the queue was started with.
 
-A swipe to the left over the cover goes to the next song, a swipe to the
-right to the one before, like the two buttons. Swipes anywhere else on the
-screen do nothing.
-
-The screen turns off after ``CONFIG_ZSPOT_SCREEN_TIMEOUT_SECONDS`` (60 by
-default, 0 to keep it on) without a touch, together with the backlight when
-the board has the devicetree alias ``zspot-backlight``. The next touch wakes
-it and does nothing else; playback is not affected.
-
-Lyrics come from `LRCLIB <https://lrclib.net>`_ and need no account. Lists
-show the first 30 entries, and the fonts cover Latin text only.
-
-A battery symbol appears next to the Wi-Fi symbol when the board has a fuel
-gauge behind the devicetree alias ``fuel-gauge0``.
+At the end of the queue the player shows the last track paused at its start.
 
 .. _search-and-your-library:
 

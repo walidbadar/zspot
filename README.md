@@ -20,7 +20,8 @@ as a Zephyr module.
   device.
 - Wi-Fi setup on the screen, or from a phone over the player's own access
   point, for a player without a screen.
-- Runs on the ESP32-S3 (VIEWE UEDX32480035E-WB-A) and on `native_sim`.
+- Runs on the ESP32-S3 (the zspot DK and the VIEWE UEDX32480035E-WB-A) and on
+  `native_sim`.
 - The protocol library (`lib/zspot`) has a plain C API and can be used
   without the player.
 
@@ -30,9 +31,8 @@ A Spotify Premium account is required.
 
 The full documentation is at <https://walidbadar.github.io/zspot/>.
 
-- [Getting started](https://walidbadar.github.io/zspot/getting_started.html): requirements,
-  [setting up a workspace](https://walidbadar.github.io/zspot/getting_started.html#setting-up-a-workspace)
-  and the repository layout.
+- [Getting started](https://walidbadar.github.io/zspot/getting_started.html): requirements and
+  [setting up a workspace](https://walidbadar.github.io/zspot/getting_started.html#setting-up-a-workspace).
 - [The player](https://walidbadar.github.io/zspot/player.html): building for the
   [ESP32-S3](https://walidbadar.github.io/zspot/player.html#esp32-s3) and
   [`native_sim`](https://walidbadar.github.io/zspot/player.html#native-sim), the controls, and the setup of

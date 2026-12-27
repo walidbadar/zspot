@@ -34,7 +34,8 @@ Features
 - Wi-Fi setup on the screen, including forgetting stored networks, or from a
   phone over the player's own access point, for a player without a screen.
 - Reconnects on its own when the network or the Spotify connection drops.
-- Runs on the ESP32-S3 (VIEWE UEDX32480035E-WB-A) and on ``native_sim``.
+- Runs on the ESP32-S3 (the zspot DK and the VIEWE UEDX32480035E-WB-A) and on
+  ``native_sim``.
 - The protocol library (``lib/zspot``) has a plain C API and can be used
   without the player.
 

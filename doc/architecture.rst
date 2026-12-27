@@ -55,23 +55,20 @@ Threads
 Watchdog
 ********
 
-Two of the threads above must keep going for the player to be usable: the
-system workqueue, where the network comes up and the clock is checked, and,
-on a device with a screen, the LVGL work queue, whose touch handlers call
-into the library and hold its locks. Each feeds a channel of Zephyr's task
-watchdog (``CONFIG_ZSPOT_WATCHDOG``, ``app/src/watchdog.c``), the first from a work
-item and the second from its tick; without the screen only the first is
-watched. A thread that has not fed its channel for
-``CONFIG_ZSPOT_WATCHDOG_TIMEOUT_SECONDS`` (60 s) restarts the device, with a
-line in the log that names it. The protocol threads are not watched: the
-Mercury thread times its own pings and reconnects, and the others wait on it
-or on the network with timeouts of their own.
+Zephyr's task watchdog (``CONFIG_ZSPOT_WATCHDOG``, ``app/src/watchdog.c``)
+restarts the device, with a line in the log that names the thread, when one
+of these has not fed it for ``CONFIG_ZSPOT_WATCHDOG_TIMEOUT_SECONDS`` (60 s):
 
-Where the board has a hardware watchdog (devicetree alias ``watchdog0``), it
-stands behind the task watchdog, which feeds it from a kernel timer every
-second (``CONFIG_TASK_WDT_MIN_TIMEOUT``). A kernel that has stopped, which
-includes a fatal error, since ``CONFIG_RESET_ON_FATAL_ERROR`` is off so that
-a debug build shows the fault, is reset by it within about 2 s.
+- the system workqueue, where the network comes up and the clock is checked
+- the LVGL work queue, on a device with a screen: its touch handlers call
+  into the library and hold its locks
+
+The protocol threads are not watched: the Mercury thread times its own pings
+and reconnects, and the others wait on it or on the network with timeouts.
+
+Where the board has a hardware watchdog (devicetree alias ``watchdog0``),
+the task watchdog feeds it every second. It resets a kernel that has
+stopped, a fatal error included, within about 2 s.
 
 Connection handling
 *******************
@@ -108,46 +105,38 @@ nothing is verified.
   look-ups. A server that sends more, or announces more, ends the request
   before the memory is spent on it.
 - The session with the access point is not TLS. It is encrypted with keys
-  from a Diffie-Hellman exchange, and the access point signs its half of
-  the exchange with a key of Spotify. The library gives the session up when
-  that signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``), and
-  again when a packet of the session arrives with a wrong MAC. The sizes
-  inside a packet are checked against its length before anything is read
-  by them: a response whose sizes do not add up fails the request it
-  answers, and a packet too short for what it announces is dropped.
+  from a Diffie-Hellman exchange, of which the access point signs its half
+  with a key of Spotify. The library gives the session up when that
+  signature is missing or wrong (``CONFIG_ZSPOT_AP_VERIFY``) or a packet
+  arrives with a wrong MAC, and checks the sizes inside a packet against
+  its length before reading anything by them.
 - The validity period of a certificate is checked against the clock of the
-  device (``CONFIG_MBEDTLS_HAVE_TIME_DATE``). The device has no clock that
-  keeps running: ``app/src/clock.c`` sets it from an NTP server
-  (``CONFIG_ZSPOT_CLOCK_SERVER``) once the network is up and checks it once a
+  device, which ``app/src/clock.c`` sets from an NTP server
+  (``CONFIG_ZSPOT_CLOCK_SERVER``) once the network is up and checks once a
   day. Until the server has answered, the clock runs from the time of the
-  build, so that a certificate that was valid then passes; one that has
-  expired since passes as well until the server is reached. NTP is not
-  authenticated, so an answer is refused when it lies before the time of
-  the build, which no correct clock shows, or when it would move a clock
-  that the server has set by more than an hour, unless the server insists
-  on that time for three checks in a row.
+  build. NTP is not authenticated, so an answer is refused when it lies
+  before the time of the build, or when it would move a clock that was
+  already set by more than an hour, unless the server insists for three
+  checks in a row.
 
 TLS sessions
 ************
 
-Every track means new connections to the same few servers: one to look the
-track up, one to the audio CDN, one for the cover. The HTTP client asks each
-server to resume the session of the connection before, which spares both
-sides the key exchange and the device the verification of a signature.
-Spotify's servers resume a session by its ticket, so the player builds Mbed
-TLS with session tickets for TLS 1.2 (``app/mbedtls/zspot_mbedtls_config.h``)
-and lets Zephyr keep six sessions
-(``CONFIG_NET_SOCKETS_TLS_MAX_CLIENT_SESSION_COUNT``).
+Every track means new connections to the same few servers. The HTTP client
+asks each server to resume the session of the connection before, which
+spares the key exchange and the verification of a signature. Spotify's
+servers resume a session by its ticket, so Mbed TLS is built with session
+tickets for TLS 1.2 (``app/mbedtls/zspot_mbedtls_config.h``), and Zephyr
+keeps six sessions (``CONFIG_NET_SOCKETS_TLS_MAX_CLIENT_SESSION_COUNT``).
 
 Random numbers
 **************
 
 Every random number of the cryptography is read from the hardware generator
-of the SoC at the moment it is needed: Mbed TLS is built with
-``CONFIG_MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG``, so PSA keeps no seeded generator
-that a poor start could taint, and the fallback to a non-cryptographic
-generator stays off. TLS and the secure storage draw their first numbers once
-the Wi-Fi radio runs, which is the condition under which the generator of the
+of the SoC when it is needed (``CONFIG_MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG``):
+PSA keeps no seeded generator, and there is no fallback to a
+non-cryptographic one. TLS and the secure storage draw their first numbers
+once the Wi-Fi radio runs, the condition under which the generator of the
 ESP32 is rated.
 
 Memory
