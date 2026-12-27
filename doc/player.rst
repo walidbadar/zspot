@@ -269,6 +269,9 @@ Application options
    * - ``ZSPOT_CREDENTIALS_STORED``
      - Keep the Spotify and the Web API credentials on the device, encrypted
        (on by default where the settings subsystem is enabled)
+   * - ``ZSPOT_KNOB``
+     - The rotary encoder of the board sets the volume, and its press
+       plays and pauses
    * - ``ZSPOT_PCM_TAP`` / ``ZSPOT_PCM_TAP_PORT``
      - Copy of the audio over TCP
    * - ``ZSPOT_PROVISIONING``, ``ZSPOT_PROVISIONING_PASSWORD``,

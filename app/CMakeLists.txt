@@ -28,6 +28,7 @@ target_sources_ifdef(CONFIG_ZSPOT_WATCHDOG                  app PRIVATE src/watc
 target_sources_ifdef(CONFIG_SETTINGS                        app PRIVATE src/track.c)
 target_sources_ifdef(CONFIG_ZSPOT_PCM_TAP                   app PRIVATE src/pcm_tap.c)
 target_sources_ifdef(CONFIG_ZSPOT_BATTERY                   app PRIVATE src/battery.c)
+target_sources_ifdef(CONFIG_ZSPOT_KNOB                      app PRIVATE src/knob.c)
 
 target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
   src/ui.c

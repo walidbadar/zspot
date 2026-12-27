@@ -40,6 +40,7 @@
 #include "certs.h"
 #include "clock.h"
 #include "credentials.h"
+#include "knob.h"
 #include "track.h"
 #include "watchdog.h"
 #include "webapi.h"
@@ -240,6 +241,7 @@ static void on_event(const struct zspot_event *event, void *user_data)
 		LOG_INF("Volume %u", event->volume);
 		sink_set_volume(event->volume);
 		ui_set_volume(event->volume);
+		knob_set_volume(event->volume);
 		break;
 	case ZSPOT_EVENT_TRACK_INFO:
 		LOG_INF("Now playing: %s - %s (%s)", event->track.artist, event->track.name,
@@ -364,6 +366,24 @@ static void end_poll(void)
 	}
 }
 
+/* The knob was turned to @p volume: as when Spotify sets it, and Spotify is told */
+static void knob_volume(uint16_t volume)
+{
+	sink_set_volume(volume);
+	ui_set_volume(volume);
+	zspot_set_volume(volume);
+}
+
+/* The knob was pressed: play or pause, or start the song that waits after a restart */
+static void knob_pressed(void)
+{
+	bool pause = !track_waiting() && !paused;
+
+	if (!track_pause(pause)) {
+		zspot_set_pause(pause);
+	}
+}
+
 #if defined(CONFIG_ZSPOT_UI)
 /*
  * While the song shown after a restart waits to be started, Play and the
@@ -411,6 +431,7 @@ static void ui_repeat(enum ui_repeat mode)
 
 static void ui_volume(uint16_t volume, bool commit)
 {
+	knob_set_volume(volume);
 	sink_set_volume(volume);
 	if (commit) {
 		zspot_set_volume(volume);
@@ -543,6 +564,7 @@ int main(void)
 	}
 #endif
 	battery_init();
+	knob_init(knob_volume, knob_pressed);
 	ui_show_message("Connecting", "Waiting for the network");
 
 	/* Without a log the screen is the only place to say what went wrong. */
