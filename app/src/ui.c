@@ -82,6 +82,32 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 #define MEDIUM_FONT_SCALE 135 /* one and a half times the size */
 #define LARGE_FONT_SCALE  175 /* twice the size */
 
+#define TICK_MS          50
+#define POSITION_TICKS   5 /* progress refresh: every 250 ms */
+#define WATCHDOG_TICKS   20 /* watchdog feed: every second */
+
+/* A skip: half a blink, a refused one, before one that waits blinks, and its end */
+#define SKIP_BLINK_TICKS    (250 / TICK_MS)
+#define SKIP_REFUSED_TICKS  (1000 / TICK_MS)
+#define SKIP_PATIENCE_TICKS (1500 / TICK_MS)
+#define SKIP_GIVE_UP_TICKS  (60000 / TICK_MS)
+
+/* How long the logo covers the screen while the player starts */
+#define LOGO_SHOW_MS     3000
+/* How long the network indicator has to be held to open the Wi-Fi settings */
+#define WIFI_HOLD_MS     1000
+#define WIFI_FORGET_HOLD_MS 1000
+#define WIFI_SSID_MAX    32
+/* The battery indicator turns red at this charge level */
+#define BATTERY_LOW_PERCENT 15
+
+#define ENTRY_TEXT_MAX   64
+
+/* Room for a complete listing arriving at once */
+#define UI_MSGQ_LEN (UI_LIST_MAX + 12)
+/* Longest address of a cover, including the terminator */
+#define UI_IMAGE_URL_MAX 128
+
 /* Placement for the resolution of the display */
 static struct {
 	int32_t w;
@@ -109,6 +135,154 @@ static const lv_font_t *font_title = &lv_font_montserrat_20;
 static const lv_font_t *font_icon = &lv_font_montserrat_28;
 /* The icons, for the scale as well */
 static const lv_font_t *font_transport = &icons_small;
+
+/* Buffer allocated from the LVGL pool, like everything else of the UI */
+static struct k_msgq ui_msgq;
+
+static const struct ui_ops *ops;
+static bool ready;
+static int watchdog_channel = -1;
+
+/* Screen timeout: covers the screen while it is off and takes the waking touch */
+static lv_obj_t *wake_overlay;
+static bool screen_off;
+
+/* A notice over whatever the screen shows, e.g. the Wi-Fi setup */
+static lv_obj_t *notice_bar;
+static lv_obj_t *notice_label;
+static lv_timer_t *notice_timer;
+
+static lv_obj_t *main_screen;
+static lv_obj_t *network_icon;
+static lv_obj_t *battery_icon;
+static lv_obj_t *cover_image;
+static lv_obj_t *title_label;
+static lv_obj_t *artist_label;
+static lv_obj_t *progress_slider;
+static lv_obj_t *elapsed_label;
+static lv_obj_t *duration_label;
+static lv_obj_t *prev_button;
+static lv_obj_t *play_button;
+static lv_obj_t *play_icon;
+static lv_obj_t *next_button;
+/* The button that blinks for a skip, how long it has, and whether the skip was taken */
+static lv_obj_t *skip_button;
+static uint32_t skip_ticks;
+static bool skip_taken;
+/* Repeat toggle at the end of the transport row: green when on, with a dot
+ * below, and a "1" when it repeats the one track, as in the Spotify app */
+static lv_obj_t *repeat_button;
+static lv_obj_t *repeat_icon;
+static lv_obj_t *repeat_badge;
+static lv_obj_t *repeat_dot;
+static enum ui_repeat repeat_mode = UI_REPEAT_OFF;
+static lv_obj_t *volume_slider;
+static lv_obj_t *volume_icon;
+/* The volume before the speaker was tapped to mute, restored by the next tap */
+static uint16_t volume_unmuted = UINT16_MAX;
+
+static lv_obj_t *list_screen;
+static lv_obj_t *list_heading;
+static lv_obj_t *list_rows;
+static lv_obj_t *list_status;
+static enum ui_list list_shown;
+static uint32_t list_generation;
+static bool list_top_level;
+
+/* Text entry screen: the Wi-Fi password, or the search when entry_search */
+static lv_obj_t *entry_screen;
+static lv_obj_t *entry_heading;
+static lv_obj_t *entry_hint;
+static lv_obj_t *entry_text;
+static lv_obj_t *entry_action;
+static bool entry_search;
+static lv_timer_t *wifi_hold_timer;
+static char wifi_ssid[WIFI_SSID_MAX + 1];
+
+/* Lyrics panel, shown over the cover while the lyrics button is on */
+static lv_obj_t *lyrics_panel;
+static lv_obj_t *lyrics_icon;
+static struct ui_lyrics *lyrics;
+static int lyrics_line;       /* highlighted line, -1 for none */
+static bool lyrics_open;
+static bool lyrics_requested; /* for the track on screen */
+
+/* Track on screen */
+static char track_title[UI_TEXT_MAX];
+static char track_artist[UI_TEXT_MAX];
+static uint32_t track_duration_ms;
+
+static lv_draw_buf_t *cover_buf;
+static char cover_url[UI_IMAGE_URL_MAX];
+static bool track_shown;
+static bool paused = true;
+
+/* An update from another thread, on its way to the LVGL thread */
+enum ui_msg_type {
+	UI_MSG_MESSAGE,
+	UI_MSG_NOTICE,
+	UI_MSG_TRACK,
+	UI_MSG_PAUSED,
+	UI_MSG_VOLUME,
+	UI_MSG_REPEAT,
+	UI_MSG_NETWORK,
+	UI_MSG_BATTERY,
+	UI_MSG_LYRICS,
+	UI_MSG_LYRICS_STATUS,
+	UI_MSG_LIST_RESET,
+	UI_MSG_LIST_ROW,
+};
+
+struct ui_msg {
+	enum ui_msg_type type;
+	union {
+		struct {
+			char headline[64];
+			char detail[96];
+		} message;
+		struct {
+			char text[UI_TEXT_MAX];
+			uint32_t timeout_ms;
+		} notice;
+		struct {
+			char title[UI_TEXT_MAX];
+			char artist[UI_TEXT_MAX];
+			char image_url[UI_IMAGE_URL_MAX];
+			uint32_t duration_ms;
+		} track;
+		struct {
+			enum ui_list list;
+			uint32_t generation;
+			bool top_level;
+			char heading[64];
+			char status[64];
+		} list_reset;
+		struct {
+			enum ui_list list;
+			uint32_t generation;
+			char title[96];
+			char subtitle[96];
+			uint32_t duration_ms;
+		} list_row;
+		struct ui_lyrics *lyrics;
+		struct {
+			char title[UI_TEXT_MAX];
+			char status[64];
+		} lyrics_status;
+		bool paused;
+		bool connected;
+		int battery_percent;
+		uint16_t volume;
+		enum ui_repeat repeat;
+	};
+};
+
+static void screen_wake(void);
+static void notice_show(const char *text, uint32_t timeout_ms);
+static lv_obj_t *create_box(lv_obj_t *parent, int32_t w, int32_t h);
+static lv_obj_t *create_view(lv_obj_t *screen);
+static lv_obj_t *create_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color,
+			      const char *text);
 
 /* A size of the design in pixels of this display */
 static int32_t sc(int32_t px)
@@ -186,172 +360,6 @@ static void compute_layout(void)
 	lay.keyboard_h = CLAMP(lay.h - BAR_H - (lay.entry_button ? ENTRY_FORM_H : sc(96)),
 			       KEYBOARD_H_MIN, KEYBOARD_H_MAX);
 }
-
-#define TICK_MS          50
-#define POSITION_TICKS   5 /* progress refresh: every 250 ms */
-#define WATCHDOG_TICKS   20 /* watchdog feed: every second */
-
-/* A skip: half a blink, a refused one, before one that waits blinks, and its end */
-#define SKIP_BLINK_TICKS    (250 / TICK_MS)
-#define SKIP_REFUSED_TICKS  (1000 / TICK_MS)
-#define SKIP_PATIENCE_TICKS (1500 / TICK_MS)
-#define SKIP_GIVE_UP_TICKS  (60000 / TICK_MS)
-
-/* How long the logo covers the screen while the player starts */
-#define LOGO_SHOW_MS     3000
-/* How long the network indicator has to be held to open the Wi-Fi settings */
-#define WIFI_HOLD_MS     1000
-#define WIFI_FORGET_HOLD_MS 1000
-#define WIFI_SSID_MAX    32
-/* The battery indicator turns red at this charge level */
-#define BATTERY_LOW_PERCENT 15
-
-#define ENTRY_TEXT_MAX   64
-
-enum ui_msg_type {
-	UI_MSG_MESSAGE,
-	UI_MSG_NOTICE,
-	UI_MSG_TRACK,
-	UI_MSG_PAUSED,
-	UI_MSG_VOLUME,
-	UI_MSG_REPEAT,
-	UI_MSG_NETWORK,
-	UI_MSG_BATTERY,
-	UI_MSG_LYRICS,
-	UI_MSG_LYRICS_STATUS,
-	UI_MSG_LIST_RESET,
-	UI_MSG_LIST_ROW,
-};
-
-struct ui_msg {
-	enum ui_msg_type type;
-	union {
-		struct {
-			char headline[64];
-			char detail[96];
-		} message;
-		struct {
-			char text[UI_TEXT_MAX];
-			uint32_t timeout_ms;
-		} notice;
-		struct {
-			char title[UI_TEXT_MAX];
-			char artist[UI_TEXT_MAX];
-			char image_url[128];
-			uint32_t duration_ms;
-		} track;
-		struct {
-			enum ui_list list;
-			uint32_t generation;
-			bool top_level;
-			char heading[64];
-			char status[64];
-		} list_reset;
-		struct {
-			enum ui_list list;
-			uint32_t generation;
-			char title[96];
-			char subtitle[96];
-			uint32_t duration_ms;
-		} list_row;
-		struct ui_lyrics *lyrics;
-		struct {
-			char title[UI_TEXT_MAX];
-			char status[64];
-		} lyrics_status;
-		bool paused;
-		bool connected;
-		int battery_percent;
-		uint16_t volume;
-		enum ui_repeat repeat;
-	};
-};
-
-/* Room for a complete listing arriving at once */
-#define UI_MSGQ_LEN (UI_LIST_MAX + 12)
-
-/* Buffer allocated from the LVGL pool, like everything else of the UI */
-static struct k_msgq ui_msgq;
-
-static const struct ui_ops *ops;
-static bool ready;
-static int watchdog_channel = -1;
-
-/* Screen timeout: covers the screen while it is off and takes the waking touch */
-static lv_obj_t *wake_overlay;
-static bool screen_off;
-static void screen_wake(void);
-
-/* A notice over whatever the screen shows, e.g. the Wi-Fi setup */
-static lv_obj_t *notice_bar;
-static lv_obj_t *notice_label;
-static lv_timer_t *notice_timer;
-static void notice_show(const char *text, uint32_t timeout_ms);
-
-static lv_obj_t *main_screen;
-static lv_obj_t *network_icon;
-static lv_obj_t *battery_icon;
-static lv_obj_t *cover_image;
-static lv_obj_t *title_label;
-static lv_obj_t *artist_label;
-static lv_obj_t *progress_slider;
-static lv_obj_t *elapsed_label;
-static lv_obj_t *duration_label;
-static lv_obj_t *prev_button;
-static lv_obj_t *play_button;
-static lv_obj_t *play_icon;
-static lv_obj_t *next_button;
-/* The button that blinks for a skip, how long it has, and whether the skip was taken */
-static lv_obj_t *skip_button;
-static uint32_t skip_ticks;
-static bool skip_taken;
-/* Repeat toggle at the end of the transport row: green when on, with a dot
- * below, and a "1" when it repeats the one track, as in the Spotify app */
-static lv_obj_t *repeat_button;
-static lv_obj_t *repeat_icon;
-static lv_obj_t *repeat_badge;
-static lv_obj_t *repeat_dot;
-static enum ui_repeat repeat_mode = UI_REPEAT_OFF;
-static lv_obj_t *volume_slider;
-static lv_obj_t *volume_icon;
-/* The volume before the speaker was tapped to mute, restored by the next tap */
-static uint16_t volume_unmuted = UINT16_MAX;
-
-static lv_obj_t *list_screen;
-static lv_obj_t *list_heading;
-static lv_obj_t *list_rows;
-static lv_obj_t *list_status;
-static enum ui_list list_shown;
-static uint32_t list_generation;
-static bool list_top_level;
-
-/* Text entry screen: the Wi-Fi password, or the search when entry_search */
-static lv_obj_t *entry_screen;
-static lv_obj_t *entry_heading;
-static lv_obj_t *entry_hint;
-static lv_obj_t *entry_text;
-static lv_obj_t *entry_action;
-static bool entry_search;
-static lv_timer_t *wifi_hold_timer;
-static char wifi_ssid[WIFI_SSID_MAX + 1];
-
-/* Lyrics panel, shown over the cover while the lyrics button is on */
-static lv_obj_t *lyrics_panel;
-static lv_obj_t *lyrics_icon;
-static struct ui_lyrics *lyrics;
-static int lyrics_line;       /* highlighted line, -1 for none */
-static bool lyrics_open;
-static bool lyrics_requested; /* for the track on screen */
-
-/* Track on screen */
-static char track_title[UI_TEXT_MAX];
-static char track_artist[UI_TEXT_MAX];
-static uint32_t track_duration_ms;
-
-static lv_draw_buf_t *cover_buf;
-static char cover_url[sizeof(((struct ui_msg *)0)->track.image_url)];
-static bool track_shown;
-static bool paused = true;
 
 /* Copies as much of @p src as fits without cutting a UTF-8 sequence in half. */
 static void copy_text(char *dst, size_t size, const char *src)
@@ -483,11 +491,6 @@ static void apply_paused(void)
 {
 	lv_label_set_text(play_icon, paused ? ICON_PLAY : ICON_PAUSE);
 }
-
-static lv_obj_t *create_box(lv_obj_t *parent, int32_t w, int32_t h);
-static lv_obj_t *create_view(lv_obj_t *screen);
-static lv_obj_t *create_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color,
-			      const char *text);
 
 /* Shows the entry screen for a search, or for the password of wifi_ssid. */
 static void open_entry(bool search)
