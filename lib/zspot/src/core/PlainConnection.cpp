@@ -29,6 +29,10 @@ using namespace cspot;
 static constexpr uint32_t MIN_PACKET_SIZE = sizeof(uint32_t);
 static constexpr uint32_t MAX_PACKET_SIZE = 4096;
 
+// How long a read or a write waits for the access point before the timeout
+// handler is asked whether the connection is lost
+static constexpr int TIMEOUT_MS = 3000;
+
 PlainConnection::PlainConnection() {
   this->apSock = -1;
 }
@@ -67,9 +71,8 @@ void PlainConnection::connect(const std::string& apAddress) {
 
     if (zsock_connect(this->apSock, ai->ai_addr, ai->ai_addrlen) == 0) {
       struct timeval tv;
-      tv.tv_sec = 3;
-      tv.tv_usec = 0;
-      zsock_setsockopt(this->apSock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+      tv.tv_sec = TIMEOUT_MS / 1000;
+      tv.tv_usec = (TIMEOUT_MS % 1000) * 1000;
       zsock_setsockopt(this->apSock, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
 
       int flag = 1;
@@ -133,8 +136,25 @@ void PlainConnection::readBlock(const uint8_t* dst, size_t size) {
   int retries = 0;
 
   while (idx < size) {
-    ssize_t n = zsock_recv(this->apSock, const_cast<uint8_t*>(dst) + idx,
-                           size - idx, 0);
+    // The wait for data is a poll, and the receive itself does not wait.
+    // A receive left to wait by the timeout of the socket ends, where the
+    // sockets are those of a host, blocked in the host once the timeout has
+    // run out, and the simulator stands still with it.
+    struct zsock_pollfd readable = {};
+    ssize_t n = -1;
+
+    readable.fd = this->apSock;
+    readable.events = ZSOCK_POLLIN;
+
+    int ready = zsock_poll(&readable, 1, TIMEOUT_MS);
+
+    if (ready > 0) {
+      n = zsock_recv(this->apSock, const_cast<uint8_t*>(dst) + idx,
+                     size - idx, ZSOCK_MSG_DONTWAIT);
+    } else if (ready == 0) {
+      errno = EAGAIN;
+    }
+
     if (n > 0) {
       idx += n;
       retries = 0;
