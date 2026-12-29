@@ -35,6 +35,7 @@ target_sources_ifdef(CONFIG_ZSPOT_UI app PRIVATE
   src/cover.c
   src/icons.c
   src/library.c
+  src/logo.c
   src/lyrics.c
 )
 

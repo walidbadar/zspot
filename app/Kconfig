@@ -262,6 +262,14 @@ config ZSPOT_SCREEN_TIMEOUT_SECONDS
 	  not been touched for this long. The next touch turns it back on and
 	  does nothing else. Playback is not affected. 0 keeps the screen on.
 
+config ZSPOT_LOGO
+	bool "Logo while the player starts"
+	default y
+	help
+	  Covers the screen with the logo of zspot for the first three
+	  seconds, while the network and the session come up behind it. The
+	  logo and the name below it are masks of 32 kB in flash.
+
 config ZSPOT_UI_ROUND
 	bool "The display is round"
 	help

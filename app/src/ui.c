@@ -32,6 +32,7 @@
 
 #include "cover.h"
 #include "icons.h"
+#include "logo.h"
 #include "watchdog.h"
 
 LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
@@ -75,6 +76,7 @@ LOG_MODULE_DECLARE(zspot_player, LOG_LEVEL_INF);
 #define ENTRY_FORM_H sc(150)
 #define KEYBOARD_H_MIN sc(120)
 #define KEYBOARD_H_MAX sc(240)
+#define LOGO_NAME_DY sc(18) /* between the logo and the name below it */
 
 /* From these scales on larger fonts are used, when they are built in */
 #define MEDIUM_FONT_SCALE 135 /* one and a half times the size */
@@ -195,13 +197,15 @@ static void compute_layout(void)
 #define SKIP_PATIENCE_TICKS (1500 / TICK_MS)
 #define SKIP_GIVE_UP_TICKS  (60000 / TICK_MS)
 
+/* How long the logo covers the screen while the player starts */
+#define LOGO_SHOW_MS     3000
 /* How long the network indicator has to be held to open the Wi-Fi settings */
 #define WIFI_HOLD_MS     1000
 #define WIFI_FORGET_HOLD_MS 1000
 #define WIFI_SSID_MAX    32
 /* The battery indicator turns red at this charge level */
 #define BATTERY_LOW_PERCENT 15
-/* Longest Wi-Fi password, and search text */
+
 #define ENTRY_TEXT_MAX   64
 
 enum ui_msg_type {
@@ -950,6 +954,46 @@ static void create_wake_overlay(void)
 	lv_obj_add_event_cb(wake_overlay, on_wake_event, LV_EVENT_PRESS_LOST, NULL);
 }
 
+static void on_logo_timeout(lv_timer_t *timer)
+{
+	lv_obj_delete(lv_timer_get_user_data(timer));
+}
+
+/*
+ * The logo of zspot on its tile, and the name below it, in the middle of a
+ * cover over the top layer: the screens get ready behind it, and it takes the
+ * touches until it goes.
+ */
+static void create_logo(void)
+{
+	const int32_t size = logo_mask.header.w;
+	lv_obj_t *cover = create_box(lv_layer_top(), LV_PCT(100), LV_PCT(100));
+	lv_obj_t *tile = create_box(cover, size, size);
+	lv_obj_t *mask = lv_image_create(tile);
+	lv_obj_t *name = lv_image_create(cover);
+	lv_timer_t *timer;
+
+	lv_obj_set_style_bg_color(cover, COLOR_BG, 0);
+	lv_obj_set_style_bg_opa(cover, LV_OPA_COVER, 0);
+
+	/* The tile and the name are centred together */
+	lv_obj_align(tile, LV_ALIGN_CENTER, 0, -(LOGO_NAME_DY + logo_name.header.h) / 2);
+	lv_obj_set_style_radius(tile, size * LOGO_TILE_RADIUS_PERCENT / 100, 0);
+	lv_obj_set_style_bg_color(tile, COLOR_ACCENT, 0);
+	lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
+
+	/* The masks take the colour they are given */
+	lv_image_set_src(mask, &logo_mask);
+	lv_obj_set_style_image_recolor(mask, COLOR_TEXT, 0);
+
+	lv_image_set_src(name, &logo_name);
+	lv_obj_set_style_image_recolor(name, COLOR_TEXT, 0);
+	lv_obj_align_to(name, tile, LV_ALIGN_OUT_BOTTOM_MID, 0, LOGO_NAME_DY);
+
+	timer = lv_timer_create(on_logo_timeout, LOGO_SHOW_MS, cover);
+	lv_timer_set_repeat_count(timer, 1);
+}
+
 static void on_tick(lv_timer_t *timer)
 {
 	static uint32_t ticks;
@@ -1565,6 +1609,10 @@ static void create_screen(void)
 
 	create_list_screen();
 	create_entry_screen();
+	if (IS_ENABLED(CONFIG_ZSPOT_LOGO)) {
+		/* Below the notice bar: the Wi-Fi setup is announced while the logo shows */
+		create_logo();
+	}
 	create_wake_overlay();
 	create_notice_bar();
 
