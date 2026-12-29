@@ -20,7 +20,6 @@ target_sources(app PRIVATE
   src/json_scan.c
 )
 
-target_sources_ifdef(CONFIG_ARCH_POSIX                      app PRIVATE src/host_exit.c)
 target_sources_ifdef(CONFIG_WIFI_CREDENTIALS_CONNECT_STORED app PRIVATE src/wifi.c)
 target_sources_ifdef(CONFIG_SNTP                            app PRIVATE src/clock.c)
 target_sources_ifdef(CONFIG_ZSPOT_CREDENTIALS_STORED        app PRIVATE src/credentials.c)

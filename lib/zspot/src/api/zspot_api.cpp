@@ -21,6 +21,7 @@
 #include <cerrno>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -98,7 +99,14 @@ struct state {
 	int connect_result = 0;
 };
 
-struct state g;
+/*
+ * The state is constructed in storage of its own and never destroyed. As a
+ * global object it was destroyed by exit(), which only a player that is a
+ * process of a host reaches: its destructor joins the session thread, and a
+ * kernel call that waits has no kernel left to return to there.
+ */
+alignas(state) unsigned char g_storage[sizeof(state)];
+state &g = *new (g_storage) state;
 
 AudioFormat to_audio_format(enum zspot_audio_format format)
 {
