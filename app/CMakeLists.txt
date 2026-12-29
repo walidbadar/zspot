@@ -104,25 +104,3 @@ if(CONFIG_ZSPOT_PROVISIONING)
     --gzip
   )
 endif()
-
-# --- native_sim: west build -t run_tap ------------------------------------
-
-if(CONFIG_ETH_NATIVE_TAP)
-  if(DEFINED ENV{ZEPHYR_NET_TOOLS})
-    set(net_tools $ENV{ZEPHYR_NET_TOOLS})
-  else()
-    set(net_tools ${ZEPHYR_BASE}/../tools/net-tools)
-  endif()
-
-  set(run_script ${CMAKE_CURRENT_SOURCE_DIR}/../scripts/native_sim_run.py)
-  set(player     ${APPLICATION_BINARY_DIR}/zephyr/${KERNEL_EXE_NAME})
-
-  add_custom_target(run_tap
-    COMMAND ${PYTHON_EXECUTABLE} ${run_script} --net-tools ${net_tools} ${player}
-    DEPENDS
-      ${logical_target_for_zephyr_elf}
-      $<$<TARGET_EXISTS:native_runner_executable>:native_runner_executable>
-    WORKING_DIRECTORY ${APPLICATION_BINARY_DIR}
-    USES_TERMINAL
-  )
-endif()

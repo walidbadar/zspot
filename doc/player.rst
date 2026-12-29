@@ -197,40 +197,24 @@ packages (``SDL2-devel`` and ``alsa-lib-devel`` on Fedora, ``libsdl2-dev`` and
 picked with ``--i2s_tx_tx=<path>``, e.g. ``--i2s_tx_tx=alsa:hw:0,0`` or
 ``--i2s_tx_tx=out.pcm`` for raw 16-bit little-endian stereo PCM at 44.1 kHz.
 
-The simulator reaches the network through a TAP interface, ``zeth``, with
-internet access through NAT on the host. Build, then run with the ``run_tap``
-target, which creates the interface before the player starts and removes it
-once the player has ended, also by Ctrl+C or when it is killed:
+The sockets of the simulator are those of the host (Zephyr's offloaded
+sockets for native_sim): it needs no setup on the host and no root. The player
+has the address of the host on its network, and the Spotify app finds it there
+as it finds a board. Build and run:
 
 .. code-block:: sh
 
    west build -p -b native_sim/native/64 zspot/app
-   west build -t run_tap
+   west build -t run
 
-``sudo`` asks for the password. The net-tools are taken from
-``tools/net-tools`` next to the Zephyr tree, or from ``ZEPHYR_NET_TOOLS``.
+The player answers on the interface of the host's default route. A ``zeth``
+interface left by Zephyr's net-tools takes its place, and the player is not
+found: remove it with ``sudo ip link del zeth``.
 
-The settings, with the account and the Wi-Fi networks, are in ``flash.bin``
-in the build directory, the flash simulator's file; ``--flash_erase`` on the
-command line of the player starts over.
-
-The Wi-Fi is two simulated radios without a supplicant: the simulator cannot
-join a network and reaches the internet over ``zeth``, but the Wi-Fi setup
-over the access point runs. The button is the left Control key, held for
-three seconds in the display window. ``run_tap`` routes the network of the
-setup into the simulator, so the page is at ``192.168.4.1`` in the host's
-browser as it is on a phone. The simulated radios see no networks; type the
-name of one. A build with ``-DCONFIG_LOG=y`` logs the steps and the network
-stored.
-
-The Spotify app finds devices through mDNS on its own network. To make the
-simulator visible there:
-
-.. code-block:: sh
-
-   scripts/native_sim_lan_bridge.py 8080 192.0.2.1 &
-   avahi-publish-service zspot _spotify-connect._tcp 8080 \
-       VERSION=1.0 CPath=/spotify_info Stack=SP &
+The simulator has no Wi-Fi, and with it no Wi-Fi setup. The settings, with
+the account, are in ``flash.bin`` in the build directory, the flash
+simulator's file; ``--flash_erase`` on the command line of the player starts
+over.
 
 Checking the audio without a DAC
 ********************************

@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://192.0.2.1:8080"
+BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
 USER = sys.argv[2] if len(sys.argv) > 2 else "cspot-zeroconf-test"
 AUTH_TYPE = 1  # AUTHENTICATION_STORED_SPOTIFY_CREDENTIALS
 AUTH_DATA = b"not-a-real-token"
