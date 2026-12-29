@@ -5,14 +5,14 @@
   Copyright (c) 2026 Muhammad Waleed Badar, SPDX-License-Identifier: GPL-3.0-only
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320"
-     role="img" aria-label="zspot: Spotify Connect player for Zephyr RTOS">
+     role="img" aria-label="zspot: Spotify Connect player based on the Zephyr RTOS">
   <!-- Transparent background: the text colour follows the viewer's colour scheme -->
   <style>
     :root { --fg: #1b1d21; --fg2: #57606a; }
     @media (prefers-color-scheme: dark) { :root { --fg: #ffffff; --fg2: #b0b5bd; } }
   </style>
   <!-- Logo (viewBox 256x256) scaled to 200x200 -->
-  <g transform="translate(170,60) scale(0.78125)">
+  <g transform="translate(102,60) scale(0.78125)">
     <rect width="256" height="256" rx="56" fill="#1db954"/>
     <path d="M78 56H178L78 140H126" fill="none" stroke="#ffffff" stroke-width="26"
           stroke-linecap="round" stroke-linejoin="round"/>
@@ -27,8 +27,8 @@
       <path d="M184 220L191 216L203 215V233L191 232L184 228Z" stroke="none"/>
     </g>
   </g>
-  <text x="410" y="178" font-family="DejaVu Sans, Helvetica, Arial, sans-serif"
+  <text x="342" y="178" font-family="DejaVu Sans, Helvetica, Arial, sans-serif"
         font-size="120" font-weight="bold" style="fill:var(--fg)">zspot</text>
-  <text x="414" y="232" font-family="DejaVu Sans, Helvetica, Arial, sans-serif"
-        font-size="30" style="fill:var(--fg2)">Spotify Connect player for Zephyr RTOS</text>
+  <text x="346" y="232" font-family="DejaVu Sans, Helvetica, Arial, sans-serif"
+        font-size="30" style="fill:var(--fg2)">Spotify Connect player based on the Zephyr RTOS</text>
 </svg>

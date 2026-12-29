@@ -1,7 +1,7 @@
 # zspot
 
 <p align="center">
-  <img src="doc/images/zspot-banner.svg" alt="zspot: Spotify Connect player for Zephyr RTOS" width="720">
+  <img src="doc/images/zspot-banner.svg" alt="zspot: Spotify Connect player based on the Zephyr RTOS" width="720">
 </p>
 
 A Spotify Connect player based on the

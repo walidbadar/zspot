@@ -6,7 +6,7 @@ zspot
 #####
 
 .. image:: images/zspot-banner.svg
-   :alt: zspot: Spotify Connect player for Zephyr RTOS
+   :alt: zspot: Spotify Connect player based on the Zephyr RTOS
    :width: 720
    :align: center
 
