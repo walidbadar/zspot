@@ -1,30 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  zspot logo: a "z" followed by a spot, above a piano keyboard. Original
+  zspot logo: a "z" followed by a spot, above a trombone. Original
   artwork for this project,
   Copyright (c) 2026 Muhammad Waleed Badar, SPDX-License-Identifier: GPL-3.0-only
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"
      role="img" aria-label="zspot">
-  <defs>
-    <clipPath id="keys-clip">
-      <rect x="40" y="176" width="176" height="52" rx="9"/>
-    </clipPath>
-  </defs>
   <rect width="256" height="256" rx="56" fill="#1db954"/>
   <path d="M78 56H178L78 140H126" fill="none" stroke="#ffffff" stroke-width="26"
         stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="172" cy="140" r="15" fill="#ffffff"/>
-  <!-- Piano keyboard -->
-  <g clip-path="url(#keys-clip)">
-    <rect x="40" y="176" width="176" height="52" fill="#ffffff"/>
-    <path d="M65.14 176V228M90.29 176V228M115.43 176V228M140.57 176V228M165.71 176V228M190.86 176V228" stroke="#121212" stroke-width="2.5"/>
-    <g fill="#121212">
-      <rect x="58.14" y="176" width="14" height="31" rx="2"/>
-      <rect x="83.29" y="176" width="14" height="31" rx="2"/>
-      <rect x="133.57" y="176" width="14" height="31" rx="2"/>
-      <rect x="158.71" y="176" width="14" height="31" rx="2"/>
-      <rect x="183.86" y="176" width="14" height="31" rx="2"/>
-    </g>
+  <!-- Trombone: bell with its rim, tuning slide, hand slide and mouthpiece -->
+  <g fill="#ffffff" stroke="#ffffff" stroke-linecap="round">
+    <path d="M98 182H198A11 11 0 0 1 198 204H54A10 10 0 0 0 54 224H186" fill="none" stroke-width="7"/>
+    <path d="M150 182V204M96 204V224" stroke-width="4"/>
+    <path d="M98 182h7M124 204h8M124 224h8" stroke-width="12" stroke-linecap="butt"/>
+    <path d="M36 161C50 173 72 177 98 178V186C72 187 50 191 36 203Z" stroke="none"/>
+    <path d="M36 160V204" stroke-width="5"/>
+    <path d="M184 220L191 216L203 215V233L191 232L184 228Z" stroke="none"/>
   </g>
 </svg>
