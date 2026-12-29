@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1100" height="620" fill="#ffffff"/>
+<text x="550" y="44" text-anchor="middle" font-size="24" font-weight="bold" fill="#111">zspot DK to MAX98357 and speaker</text>
+<rect x="60" y="90" width="290" height="440" rx="14" fill="#eef3f8" stroke="#34495e" stroke-width="2.5"/>
+<text x="205" y="124" text-anchor="middle" font-size="19" font-weight="bold" fill="#1c2833">zspot DK</text>
+<text x="205" y="146" text-anchor="middle" font-size="13" fill="#566573">ESP32-S3, expansion connector</text>
+<rect x="560" y="90" width="230" height="440" rx="14" fill="#fdf3e3" stroke="#a04000" stroke-width="2.5"/>
+<text x="675" y="124" text-anchor="middle" font-size="19" font-weight="bold" fill="#6e2c00">MAX98357</text>
+<text x="675" y="146" text-anchor="middle" font-size="13" fill="#935116">I2S class-D amplifier</text>
+<circle cx="560" cy="180" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="185" font-size="16" font-weight="bold" fill="#6e2c00">LRC</text>
+<line x1="356" y1="180" x2="554" y2="180" stroke="#7b4fc4" stroke-width="4" stroke-linecap="round"/>
+<circle cx="350" cy="180" r="6" fill="#fff" stroke="#34495e" stroke-width="2"/>
+<text x="334" y="185" text-anchor="end" font-size="16" font-weight="bold" fill="#1c2833">RX2 · GPIO40</text>
+<text x="455" y="171" text-anchor="middle" font-size="13" fill="#7b4fc4">Word select</text>
+<circle cx="560" cy="235" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="240" font-size="16" font-weight="bold" fill="#6e2c00">BCLK</text>
+<line x1="356" y1="235" x2="554" y2="235" stroke="#1f77b4" stroke-width="4" stroke-linecap="round"/>
+<circle cx="350" cy="235" r="6" fill="#fff" stroke="#34495e" stroke-width="2"/>
+<text x="334" y="240" text-anchor="end" font-size="16" font-weight="bold" fill="#1c2833">TX2 · GPIO39</text>
+<text x="455" y="226" text-anchor="middle" font-size="13" fill="#1f77b4">Bit clock</text>
+<circle cx="560" cy="290" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="295" font-size="16" font-weight="bold" fill="#6e2c00">DIN</text>
+<line x1="356" y1="290" x2="554" y2="290" stroke="#2a9d4b" stroke-width="4" stroke-linecap="round"/>
+<circle cx="350" cy="290" r="6" fill="#fff" stroke="#34495e" stroke-width="2"/>
+<text x="334" y="295" text-anchor="end" font-size="16" font-weight="bold" fill="#1c2833">TX1 · GPIO43</text>
+<text x="455" y="281" text-anchor="middle" font-size="13" fill="#2a9d4b">Audio data</text>
+<circle cx="560" cy="345" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="350" font-size="16" font-weight="bold" fill="#6e2c00">GAIN</text>
+<text x="640" y="350" font-size="13" fill="#935116">not connected</text>
+<circle cx="560" cy="400" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="405" font-size="16" font-weight="bold" fill="#6e2c00">SD</text>
+<text x="640" y="405" font-size="13" fill="#935116">not connected</text>
+<circle cx="560" cy="455" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="460" font-size="16" font-weight="bold" fill="#6e2c00">GND</text>
+<line x1="356" y1="455" x2="554" y2="455" stroke="#222222" stroke-width="4" stroke-linecap="round"/>
+<circle cx="350" cy="455" r="6" fill="#fff" stroke="#34495e" stroke-width="2"/>
+<text x="334" y="460" text-anchor="end" font-size="16" font-weight="bold" fill="#1c2833">GND</text>
+<text x="455" y="446" text-anchor="middle" font-size="13" fill="#222222">Ground</text>
+<circle cx="560" cy="510" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="576" y="515" font-size="16" font-weight="bold" fill="#6e2c00">Vin</text>
+<line x1="356" y1="510" x2="554" y2="510" stroke="#d62728" stroke-width="4" stroke-linecap="round"/>
+<circle cx="350" cy="510" r="6" fill="#fff" stroke="#34495e" stroke-width="2"/>
+<text x="334" y="515" text-anchor="end" font-size="16" font-weight="bold" fill="#1c2833">5 V or 3.3 V</text>
+<text x="455" y="501" text-anchor="middle" font-size="13" fill="#d62728">Power</text>
+<circle cx="790" cy="270" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="774" y="275" text-anchor="end" font-size="16" font-weight="bold" fill="#6e2c00">OUT+</text>
+<line x1="796" y1="270" x2="900" y2="270" stroke="#555555" stroke-width="4" stroke-linecap="round"/>
+<circle cx="790" cy="370" r="6" fill="#fff" stroke="#a04000" stroke-width="2"/>
+<text x="774" y="375" text-anchor="end" font-size="16" font-weight="bold" fill="#6e2c00">OUT−</text>
+<line x1="796" y1="370" x2="900" y2="370" stroke="#555555" stroke-width="4" stroke-linecap="round"/>
+<rect x="900" y="250" width="40" height="140" fill="#d5d8dc" stroke="#333" stroke-width="2.5"/>
+<polygon points="940,250 1010,190 1010,450 940,390" fill="#eaecee" stroke="#333" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="955" y="482" text-anchor="middle" font-size="16" font-weight="bold" fill="#111">Speaker</text>
+<text x="955" y="502" text-anchor="middle" font-size="13" fill="#555">4 to 8 Ω</text>
+<text x="550" y="572" text-anchor="middle" font-size="14" fill="#333">16-bit stereo at 44.1 kHz, no master clock. GAIN and SD stay unconnected: default gain, mono mix of both channels.</text>
+<text x="550" y="596" text-anchor="middle" font-size="14" fill="#333">Vin takes 2.5 to 5.5 V; 5 V gives the most output power. Never connect OUT+ or OUT− to ground.</text>
+</svg>

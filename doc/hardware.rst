@@ -90,6 +90,22 @@ are on its expansion connector.
 
 No master clock is used. The firmware sends 16-bit stereo at 44.1 kHz.
 
+.. figure:: images/max98357-wiring-zspot-dk.svg
+   :alt: The zspot DK wired to the MAX98357 and the speaker: RX2 to LRC, TX2
+         to BCLK, TX1 to DIN, ground and power
+   :width: 720
+   :align: center
+
+   The MAX98357 on the zspot DK.
+
+.. figure:: images/max98357-wiring-uedx32480035e.svg
+   :alt: The UEDX32480035E-WB-A wired to the MAX98357 and the speaker: GPIO7
+         to LRC, GPIO6 to BCLK, GPIO5 to DIN, ground and power
+   :width: 720
+   :align: center
+
+   The MAX98357 on the UEDX32480035E-WB-A.
+
 .. note::
 
    ``SD`` in the pinctrl names means *serial data* and goes to the amplifier's
