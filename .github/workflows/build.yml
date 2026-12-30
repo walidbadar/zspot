@@ -47,7 +47,7 @@ jobs:
         run: west blobs fetch hal_espressif
 
       - name: Build the player application for native_sim
-        # The build as it is run and its variants (app/sample.yaml), with
+        # The build as it is run and its variants (app/tests.yaml), with
         # warnings as errors
         working-directory: zspot
         run: >
