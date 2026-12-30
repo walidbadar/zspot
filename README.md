@@ -27,6 +27,24 @@ as a Zephyr module.
 
 A Spotify Premium account is required.
 
+## Quick start
+
+The shortest way to a player is the simulator, on a Linux host that has the
+[Zephyr tools](https://docs.zephyrproject.org/latest/develop/getting_started/index.html)
+and the SDL2 and ALSA development packages:
+
+```sh
+west init -m https://github.com/walidbadar/zspot --mr main zspot-workspace
+cd zspot-workspace && west update
+pip install -r zephyr/scripts/requirements-base.txt -r zspot/scripts/requirements.txt
+west build -b native_sim/native/64 zspot/app
+west build -t run
+```
+
+Then pick "ZSpot" in the Spotify app on the same network.
+[Getting started](https://walidbadar.github.io/zspot/getting_started.html) has the requirements in
+full, and [The player](https://walidbadar.github.io/zspot/player.html) the builds for the boards.
+
 ## Documentation
 
 The full documentation is at <https://walidbadar.github.io/zspot/>.

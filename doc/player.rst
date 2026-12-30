@@ -26,6 +26,11 @@ has a DAC on board; see :doc:`hardware` for the wiring.
    west build -p -b uedx32480035e_wb_a/esp32s3/procpu zspot/app
    west flash
 
+The builds take the binary blobs of the Espressif HAL, fetched once with
+``west blobs fetch hal_espressif`` (:doc:`getting_started`). With
+``--sysbuild`` the build adds MCUboot, which checks the signature of the
+player before it starts it; see :doc:`security` for the key.
+
 The zspot DK shows up in the Spotify app as "ZSpot DK", the other board as
 "ZSpot" (``CONFIG_ZSPOT_DEVICE_NAME``): two players on one network need
 different names.
@@ -153,14 +158,16 @@ These use the Spotify Web API and need a one-time setup:
 
 #. Create an application at https://developer.spotify.com/dashboard with the
    Web API enabled and the redirect URI ``http://127.0.0.1:8888/callback``.
-#. Export its credentials as ``ZSPOT_WEB_CLIENT_ID`` and
-   ``ZSPOT_WEB_CLIENT_SECRET``, e.g. from a private file that ``~/.bashrc``
-   sources.
-#. Run ``scripts/spotify_authorize.py --save <that file>`` and approve the
-   access in the browser; it adds ``ZSPOT_WEB_REFRESH_TOKEN``.
+#. Run ``scripts/spotify_authorize.py --save <file>`` with a private file
+   that ``~/.bashrc`` sources, type the client ID and the client secret of
+   the application when asked, and approve the access in the browser. The
+   script stores ``ZSPOT_WEB_CLIENT_ID``, ``ZSPOT_WEB_CLIENT_SECRET`` and
+   ``ZSPOT_WEB_REFRESH_TOKEN`` in the file; a value the shell exports
+   already is taken from there and not asked for.
 #. Build once with ``-DCONFIG_ZSPOT_WEB_CREDENTIALS_BUILT_IN=y`` from a shell
    that has the three variables, and flash that. It carries the credentials
-   to the device, which stores them encrypted at its first start.
+   to the device, which stores them encrypted at its first start. The build
+   stops when one of the variables is missing.
 #. Build again without that option and flash that. The device uses the stored
    credentials, and its firmware no longer holds them.
 
@@ -192,9 +199,8 @@ native_sim
 The display is an SDL window with the mouse as the touch screen. The audio
 goes through Zephyr's native_sim I2S driver to the host's default ALSA device
 (``CONFIG_I2S_NATIVE_SIM_ALSA``). It needs the SDL2 and ALSA development
-packages (``SDL2-devel`` and ``alsa-lib-devel`` on Fedora, ``libsdl2-dev`` and
-``libasound2-dev`` on Debian and Ubuntu). Another ALSA device or a file is
-picked with ``--i2s_tx_tx=<path>``, e.g. ``--i2s_tx_tx=alsa:hw:0,0`` or
+packages (:doc:`getting_started`). Another ALSA device or a file is picked
+with ``--i2s_tx_tx=<path>``, e.g. ``--i2s_tx_tx=alsa:hw:0,0`` or
 ``--i2s_tx_tx=out.pcm`` for raw 16-bit little-endian stereo PCM at 44.1 kHz.
 
 The sockets of the simulator are those of the host (Zephyr's offloaded
