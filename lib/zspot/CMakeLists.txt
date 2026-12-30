@@ -75,7 +75,24 @@ set_source_files_properties(${ZSPOT_TREMOR_SOURCES} PROPERTIES
   COMPILE_OPTIONS "-Wno-unused-variable;-Wno-unused-but-set-variable;-Wno-unused-label;-Wno-sign-compare;-Wno-char-subscripts;-Wno-misleading-indentation;-Wno-maybe-uninitialized;-Dalloca=__builtin_alloca;$<$<BOOL:${CONFIG_ZSPOT_EXTERNAL_HEAP}>:-DZSPOT_TREMOR_ALLOC>"
 )
 
-# Protocol buffers, generated at build time with Zephyr's nanopb module
+# Protocol buffers, generated at build time with Zephyr's nanopb module. Its
+# compiler is the grpcio-tools package of the Python that python3 runs, or a
+# protoc on the PATH: without either the build would stop later, at nanopb,
+# with less to go by.
+find_program(ZSPOT_PROTOC protoc)
+execute_process(
+  COMMAND python3 -c "import grpc_tools.protoc"
+  RESULT_VARIABLE ZSPOT_GRPC_TOOLS_MISSING
+  OUTPUT_QUIET ERROR_QUIET
+)
+if(NOT ZSPOT_PROTOC AND ZSPOT_GRPC_TOOLS_MISSING)
+  cmake_path(SET ZSPOT_REQUIREMENTS NORMALIZE
+    ${ZEPHYR_CURRENT_MODULE_DIR}/scripts/requirements.txt)
+  message(FATAL_ERROR
+    "zspot needs the protocol buffers compiler. Install it with\n"
+    "  pip install -r ${ZSPOT_REQUIREMENTS}\n"
+    "or have protoc on the PATH. See \"Requirements\" in doc/getting_started.rst.")
+endif()
 list(APPEND CMAKE_MODULE_PATH ${ZEPHYR_BASE}/modules/nanopb)
 include(nanopb)
 file(GLOB ZSPOT_PROTO_FILES ${CMAKE_CURRENT_SOURCE_DIR}/protobuf/*.proto)

@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Muhammad Waleed Badar
+# SPDX-License-Identifier: GPL-3.0-only
+#
+# What a build of zspot takes on top of Zephyr's own Python packages
+# (zephyr/scripts/requirements-base.txt), installed into the same Python.
+
+# The protocol buffers compiler: the nanopb module runs it from here, so that
+# no protoc has to be on the PATH
+grpcio-tools
+protobuf

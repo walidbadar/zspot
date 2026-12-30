@@ -25,15 +25,13 @@ jobs:
           west init -l .
           west update -o=--depth=1 -n
 
-      - name: Install the Python packages of the pinned Zephyr
-        # The image may be behind them: Zephyr's build scripts check versions
-        run: pip3 install --no-cache-dir -r zephyr/scripts/requirements-base.txt
-
-      - name: Install the nanopb generator prerequisites
-        run: |
-          pip3 install --no-cache-dir grpcio-tools
-          command -v protoc || printf '#!/bin/sh\nexec python3 -m grpc_tools.protoc "$@"\n' > /usr/local/bin/protoc
-          chmod +x /usr/local/bin/protoc
+      - name: Install the Python packages of the pinned Zephyr and of zspot
+        # The image may be behind Zephyr's: its build scripts check versions.
+        # Those of zspot bring the protocol buffers compiler.
+        run: >
+          pip3 install --no-cache-dir
+          -r zephyr/scripts/requirements-base.txt
+          -r zspot/scripts/requirements.txt
 
       - name: Install the ALSA development package
         # native_sim plays the audio through the ALSA backend of the I2S driver

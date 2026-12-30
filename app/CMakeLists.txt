@@ -11,6 +11,20 @@ endif()
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(zspot_player)
 
+# The Web API credentials come from the environment of the build
+# (CONFIG_ZSPOT_WEB_CREDENTIALS_BUILT_IN). A build without one of them would
+# flash a player that only says it is not set up.
+if(CONFIG_ZSPOT_WEB_CREDENTIALS_BUILT_IN)
+  foreach(name CLIENT_ID CLIENT_SECRET REFRESH_TOKEN)
+    if("${CONFIG_ZSPOT_WEB_${name}}" STREQUAL "")
+      message(FATAL_ERROR
+        "CONFIG_ZSPOT_WEB_CREDENTIALS_BUILT_IN is set, but ZSPOT_WEB_${name} is "
+        "not in the environment of the build. See \"Search and Your Library\" "
+        "in doc/player.rst.")
+    endif()
+  endforeach()
+endif()
+
 # --- Sources --------------------------------------------------------------
 
 target_sources(app PRIVATE
