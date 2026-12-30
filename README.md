@@ -42,8 +42,6 @@ west build -t run
 ```
 
 Then pick "ZSpot" in the Spotify app on the same network.
-[Getting started](https://walidbadar.github.io/zspot/getting_started.html) has the requirements in
-full, and [The player](https://walidbadar.github.io/zspot/player.html) the builds for the boards.
 
 ## Documentation
 
